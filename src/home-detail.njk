@@ -7,8 +7,8 @@ pagination:
   size: 1
   alias: home
 permalink: "/homes/{{ home.slug }}/"
-eleventyComputed:
-  title: "{{ home.address_label }}"
+eleventyComputed: {title: "{{ home.address_label }}", description: "Rental home at {{ home.address_label }} from Bahr Family Properties.", ogImage: "{{ 'https://bahrfamilyproperties.com/assets/media/laventa-01-exterior-front.jpg' if home.slug == '25-la-venta' else '' }}"} 
+  # title, description and ogImage are set in the eleventyComputed line above
 ---
 {# Real home page. Identity (address label) is manifest data; every fact
    renders at request time from Ezzie's listing_public_read via
