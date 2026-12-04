@@ -77,7 +77,7 @@
       photoControl.type = "button";
       photoControl.setAttribute(
         "aria-label",
-        "View photos of " + entry.address_label + " full screen"
+        (entry.slug === "25-la-venta" ? "See details for " + entry.address_label : "View photos of " + entry.address_label + " full screen")
       );
       var img = document.createElement("img");
       img.src = sitePath("assets/media/" + media[0].rendition_ref);
@@ -87,7 +87,7 @@
       img.loading = "lazy";
       photoControl.appendChild(img);
       photoControl.addEventListener("click", function () {
-        openLightbox(photoList(media, entry.address_label), 0, photoControl);
+        if (entry.slug === "25-la-venta") { window.location.href = sitePath("homes/" + entry.slug + "/"); } else { openLightbox(photoList(media, entry.address_label), 0, photoControl); }
       });
     } else {
       // No photo yet — the frame still leads to the home's page,
@@ -678,7 +678,7 @@
           if (entry && entry.outcome === "entry" &&
               entry.screener_route_key === "bfp_tenant_screener") {
             var a = el("a", "btn btn-primary", "Pre-screen Now (Free)");
-            a.href = SCREENER + slug;
+            a.href = SCREENER + slug + (slug === "25-la-venta" ? "?lang=en" : "");
             a.target = "_blank";
             a.rel = "noopener";
             applyZone.appendChild(a);
