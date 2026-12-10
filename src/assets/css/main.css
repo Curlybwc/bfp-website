@@ -316,7 +316,8 @@ button.card-photo-link {
 .card-address { font-size: 1.12rem; margin: 0.3rem 0 0.2rem; }
 .card-address a { color: inherit; text-decoration: none; }
 .card-address a:hover { text-decoration: underline; }
-.card-facts, .card-deposit { margin: 0.15rem 0; color: var(--ink-soft); }
+.card-facts, .card-deposit, .card-movein { margin: 0.15rem 0; color: var(--ink-soft); }
+.card-movein { font-weight: 700; color: var(--teal-dark); }
 
 /* — Home detail shell — */
 .detail-gallery {

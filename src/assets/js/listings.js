@@ -43,6 +43,50 @@
     return "$" + Number(v).toLocaleString("en-US");
   }
 
+  // The available date is the MOVE-IN date (Jen, 2026-12-10):
+  // applications can be open before it, and no code here compares
+  // it with today. Ezzie stores it ISO (2026-12-12); tenants read
+  // plain English. Anything that is not a real calendar date in
+  // that exact shape returns null, so a malformed fact shows
+  // nothing instead of garbage.
+  var MONTHS = [
+    "January", "February", "March", "April", "May", "June",
+    "July", "August", "September", "October", "November", "December",
+  ];
+  var MONTHS_SHORT = [
+    "Jan", "Feb", "Mar", "Apr", "May", "June",
+    "July", "Aug", "Sept", "Oct", "Nov", "Dec",
+  ];
+
+  function parseISODate(v) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(v));
+    if (!m) return null;
+    var y = Number(m[1]);
+    var mo = Number(m[2]);
+    var d = Number(m[3]);
+    var dt = new Date(Date.UTC(y, mo - 1, d));
+    if (
+      dt.getUTCFullYear() !== y ||
+      dt.getUTCMonth() !== mo - 1 ||
+      dt.getUTCDate() !== d
+    ) {
+      return null;
+    }
+    return { year: y, month: mo, day: d };
+  }
+
+  function longDate(v) {
+    var p = parseISODate(v);
+    if (!p) return null;
+    return MONTHS[p.month - 1] + " " + p.day + ", " + p.year;
+  }
+
+  function shortDate(v) {
+    var p = parseISODate(v);
+    if (!p) return null;
+    return MONTHS_SHORT[p.month - 1] + " " + p.day + ", " + p.year;
+  }
+
   // A home whose status is not known is never shown as Available.
   function bannerFor(d) {
     if (d.availability === "occupied") return "Rented";
@@ -122,6 +166,16 @@
     if (beds !== null) bits.push(beds + " bd");
     if (baths !== null) bits.push(baths + " ba");
     if (bits.length) body.appendChild(el("p", "card-facts", bits.join(" · ")));
+    // An available home with a move-in date says so on the card
+    // (Jen, 2026-12-10: apply now, move in December 12). The
+    // banner still reads Available; the date never gates anything.
+    // Homes without the fact look exactly as they did.
+    if (banner === "Available") {
+      var moveIn = shortDate(fact(d.facts, "available_date"));
+      if (moveIn) {
+        body.appendChild(el("p", "card-movein", "Move in " + moveIn));
+      }
+    }
     var deposit = fact(d.facts, "deposit");
     if (deposit !== null) {
       body.appendChild(el("p", "card-deposit", "Deposit " + money(deposit)));
@@ -234,7 +288,8 @@
     ["beds", "Bedrooms", String],
     ["baths", "Bathrooms", String],
     ["square_feet", "Square feet", function (v) { return Number(v).toLocaleString("en-US"); }],
-    ["available_date", "Available", String],
+    ["available_date", "Available to move in", longDate],
+    ["pet_terms", "Pets", String],
     ["utility_responsibility", "Utilities", String],
     ["school_district", "School district", String],
   ];
@@ -579,9 +634,14 @@
         FACT_ROWS.forEach(function (row) {
           var v = fact(d.facts, row[0]);
           if (v === null) return;
+          // A formatter can refuse a malformed fact (a date that is
+          // not a real calendar date); the row is omitted, never
+          // shown as garbage.
+          var text = row[2](v);
+          if (text === null || text === undefined || text === "") return;
           var cell = el("div");
           cell.appendChild(el("dt", null, row[1]));
-          cell.appendChild(el("dd", null, row[2](v)));
+          cell.appendChild(el("dd", null, text));
           grid.appendChild(cell);
         });
         if (fact(d.facts, "voucher_acceptance") === true) {
