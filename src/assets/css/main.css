@@ -194,6 +194,21 @@ a:hover { color: var(--teal-dark); }
 .req-toggle:hover { background: var(--teal-dark); }
 .req-toggle:active { background: var(--teal-dark); transform: scale(0.97); }
 .header-contact { padding: 0.5rem 1.1rem; }
+.header-requirements {
+  padding: 0.5rem 1.1rem;
+  white-space: nowrap;
+}
+.header-requirements[aria-current="page"] {
+  background: var(--teal-soft);
+  color: var(--teal-dark);
+}
+@media (max-width: 40rem) {
+  .header-inner { gap: 0.75rem 1rem; }
+  .main-nav { margin-inline-start: 0; }
+  .main-nav ul { gap: 0.65rem 1.1rem; }
+  .header-requirements,
+  .header-contact { padding: 0.5rem 1rem; }
+}
 
 /* — Page shell — */
 .page { padding-block: 2.5rem 3.5rem; }
