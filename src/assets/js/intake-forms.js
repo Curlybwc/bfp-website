@@ -8,12 +8,30 @@
   var ENDPOINT =
     "https://hpuugxbrvdxdpnyeueyv.supabase.co/functions/v1/public_website_intake";
 
+  function newSubmissionKey() {
+    if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
+    return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, function (c) {
+      var r = (Math.random() * 16) | 0;
+      return (c === "x" ? r : (r & 0x3) | 0x8).toString(16);
+    });
+  }
+
   function wire(form) {
     var status = form.querySelector("[data-intake-status]");
     var button = form.querySelector("button[type=submit]");
+    // One key per submission attempt (Ezzie line 579): kept across
+    // retries so a double-click or a retry after a lost response
+    // returns the standing receipt instead of filing a second one;
+    // cleared only on a confirmed success, so the next message from
+    // the same page is a new receipt.
+    var submissionKey = null;
     form.addEventListener("submit", function (event) {
       event.preventDefault();
-      var payload = { form_kind: form.getAttribute("data-intake-form") };
+      if (!submissionKey) submissionKey = newSubmissionKey();
+      var payload = {
+        form_kind: form.getAttribute("data-intake-form"),
+        submission_key: submissionKey,
+      };
       var data = new FormData(form);
       data.forEach(function (value, key) {
         if (typeof value === "string" && value.trim() !== "") {
@@ -30,6 +48,7 @@
         .then(function (res) {
           if (button) button.disabled = false;
           if (res.ok) {
+            submissionKey = null;
             form.reset();
             if (status) {
               status.textContent =
