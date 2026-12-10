@@ -1,1 +1,47 @@
-{"name":"Bahr Family Properties","nav":[{"href":"/find-a-home/","label":"Find a Home"},{"href":"/how-to-apply/","label":"Application & Move-In Process"},{"href":"/current-tenants/","label":"Current Tenants"},{"href":"/documents/","label":"Documents"},{"href":"/sell-your-home/","label":"Sell Your Home"},{"href":"/our-family/","label":"Our Family"}],"tenantDoors":[{"href":"/current-tenants/#pay-rent","label":"Pay rent"},{"href":"/current-tenants/#request-maintenance","label":"Request maintenance"},{"href":"/current-tenants/#send-a-message","label":"Send a message"}]}
+{
+  "name": "Bahr Family Properties",
+  "nav": [
+    {
+      "href": "/find-a-home/",
+      "label": "Find a Home"
+    },
+    {
+      "href": "/section-8-calculator/",
+      "label": "Section 8 Calculator"
+    },
+    {
+      "href": "/how-to-apply/",
+      "label": "Application & Move-In Process"
+    },
+    {
+      "href": "/current-tenants/",
+      "label": "Current Tenants"
+    },
+    {
+      "href": "/documents/",
+      "label": "Documents"
+    },
+    {
+      "href": "/sell-your-home/",
+      "label": "Sell Your Home"
+    },
+    {
+      "href": "/our-family/",
+      "label": "Our Family"
+    }
+  ],
+  "tenantDoors": [
+    {
+      "href": "/current-tenants/#pay-rent",
+      "label": "Pay rent"
+    },
+    {
+      "href": "/current-tenants/#request-maintenance",
+      "label": "Request maintenance"
+    },
+    {
+      "href": "/current-tenants/#send-a-message",
+      "label": "Send a message"
+    }
+  ]
+}

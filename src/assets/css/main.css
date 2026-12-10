@@ -642,3 +642,41 @@ button.card-photo-link {
   font-size: 0.9rem;
   font-weight: 700;
 }
+
+/* — Section 8 rent calculator — */
+.s8-privacy { color: var(--ink-soft); font-weight: 600; }
+.s8-form { display: grid; gap: 1rem; margin-block: 1.75rem 1rem; max-width: 46rem; }
+.s8-form label { display: grid; gap: 0.3rem; font-weight: 700; color: var(--teal-dark); }
+.s8-form input:not([type="checkbox"]), .s8-form select {
+  font: inherit; color: var(--ink); background: #fff;
+  border: 1px solid var(--line); border-radius: 8px;
+  padding: 0.65rem 0.7rem; width: 100%; min-height: 2.9rem;
+}
+.s8-grid { display: grid; gap: 1rem; }
+@media (min-width: 36rem) { .s8-grid { grid-template-columns: repeat(2, 1fr); } }
+.s8-optional { color: var(--ink-soft); font-weight: 600; }
+.s8-hint { margin: 0; color: var(--ink-soft); font-size: 0.98rem; }
+.s8-utilities {
+  border: 1px solid var(--line); border-radius: var(--radius);
+  padding: 1rem 1.1rem 1.2rem; background: #fffdf6; display: grid; gap: 1rem; margin: 0;
+}
+.s8-utilities legend { font-weight: 800; color: var(--teal-dark); padding-inline: 0.4rem; }
+.s8-checks { display: grid; gap: 0.55rem; }
+@media (min-width: 36rem) { .s8-checks { grid-template-columns: repeat(2, 1fr); } }
+.s8-checks label { display: flex; align-items: center; gap: 0.55rem; font-weight: 600; color: var(--ink); }
+.s8-checks input { width: 1.25rem; height: 1.25rem; accent-color: var(--teal); flex: none; }
+.s8-results {
+  max-width: 46rem; border: 2px solid var(--teal); border-radius: var(--radius);
+  background: #fffdf6; padding: 1.2rem 1.25rem; margin-block: 1.25rem;
+}
+.s8-headline { font-size: 1.25rem; margin: 0 0 1rem; }
+.s8-headline strong { color: var(--teal-dark); font-size: 1.6rem; }
+.s8-row {
+  display: flex; justify-content: space-between; gap: 1rem; align-items: baseline;
+  padding-block: 0.5rem; border-top: 1px solid var(--line); color: var(--ink-soft);
+}
+.s8-row-strong { color: var(--ink); font-weight: 800; }
+.s8-amount { font-variant-numeric: tabular-nums; font-weight: 800; color: var(--teal-dark); white-space: nowrap; }
+.s8-status { margin: 1rem 0 0; padding: 0.85rem 1rem; border-radius: 8px; background: var(--ivory-deep); }
+.s8-good { background: var(--teal-soft); }
+.s8-warn, .s8-bad { background: #f7e8d2; }

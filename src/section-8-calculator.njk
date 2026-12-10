@@ -1,0 +1,105 @@
+---
+layout: layouts/base.njk
+title: Section 8 Rent Calculator
+permalink: /section-8-calculator/
+description: See what you would pay with a Housing Choice Voucher — enter the ZIP code, your voucher size, and your monthly income, and we split the rent into your part and the housing authority's part.
+---
+<div class="wrap page">
+  <h1>Section 8 Rent Calculator</h1>
+  <p class="lede">What would you actually pay? Enter the ZIP code, your voucher size, and your monthly income. We'll split the rent into your part and the housing authority's part.</p>
+  <p>Every ZIP code has its own <strong>payment standard</strong> — the most the voucher is built to cover there, rent and utilities together. HUD calls it the SAFMR, the Small Area Fair Market Rent, and it changes from one ZIP code to the next, which is why the same voucher goes further in some neighborhoods than others. County Housing pays against that SAFMR. NECAC, which runs the St. Charles County program, publishes its own standards.</p>
+  <p class="s8-privacy">This runs entirely in your browser. Your income is not sent to us, saved, or stored anywhere.</p>
+
+  <form id="s8-form" class="s8-form" novalidate>
+    <label>Housing authority
+      <select id="s8-authority">
+        <option value="safmr">County Housing (HASLC) — FY2027 SAFMR</option>
+        <option value="necac">NECAC — St. Charles County (effective July 1, 2026)</option>
+      </select>
+    </label>
+    <p id="s8-necac-note" class="s8-hint" hidden>NECAC's standards cover 9 St. Charles County ZIP codes. The utility allowance below still uses County Housing's 2027 schedule, so treat that piece as close, not exact.</p>
+
+    <div class="s8-grid">
+      <label>ZIP code of the home
+        <input id="s8-zip" inputmode="numeric" autocomplete="postal-code" maxlength="5" placeholder="63074">
+      </label>
+      <label>Your monthly income
+        <input id="s8-income" type="number" min="0" inputmode="decimal" placeholder="$">
+      </label>
+      <label>Bedrooms in the home
+        <select id="s8-property-beds">
+          <option value="0">Studio</option><option value="1">1 bedroom</option>
+          <option value="2">2 bedrooms</option><option value="3" selected>3 bedrooms</option>
+          <option value="4">4 bedrooms</option><option value="5">5 bedrooms</option>
+          <option value="6">6 bedrooms</option>
+        </select>
+      </label>
+      <label>Bedrooms on your voucher
+        <select id="s8-voucher-beds">
+          <option value="0">Studio</option><option value="1">1 bedroom</option>
+          <option value="2">2 bedrooms</option><option value="3" selected>3 bedrooms</option>
+          <option value="4">4 bedrooms</option><option value="5">5 bedrooms</option>
+          <option value="6">6 bedrooms</option>
+        </select>
+      </label>
+      <label>Monthly rent <span class="s8-optional">(optional)</span>
+        <input id="s8-rent" type="number" min="0" inputmode="decimal" placeholder="$">
+      </label>
+    </div>
+    <p class="s8-hint">Use the income your caseworker has on file. Leave the rent blank and we'll show the most rent covered at 30% of your income. The smaller of the home and the voucher sets the size — here, <strong id="s8-effective">3 bedroom</strong>.</p>
+
+    <fieldset class="s8-utilities">
+      <legend>Utilities you pay yourself</legend>
+      <p class="s8-hint">You get credit for these, so they lower the rent the voucher can cover. In most of our houses you pay your own electric, gas, and water — check the home's listing.</p>
+      <div class="s8-grid">
+        <label>Heat
+          <select id="s8-heating">
+            <option value="owner">Landlord pays</option>
+            <option value="naturalGas">I pay — natural gas</option>
+            <option value="electric">I pay — electric</option>
+          </select>
+        </label>
+        <label>Cooking
+          <select id="s8-cooking">
+            <option value="owner">Landlord pays</option>
+            <option value="naturalGas">I pay — natural gas</option>
+            <option value="electric">I pay — electric</option>
+          </select>
+        </label>
+        <label>Water heater
+          <select id="s8-water-heating">
+            <option value="owner">Landlord pays</option>
+            <option value="naturalGas">I pay — natural gas</option>
+            <option value="electric">I pay — electric</option>
+          </select>
+        </label>
+        <label>Water
+          <select id="s8-water">
+            <option value="owner">Landlord pays</option>
+            <option value="city">I pay — city water</option>
+            <option value="county">I pay — county water</option>
+          </select>
+        </label>
+      </div>
+      <div class="s8-checks">
+        <label><input type="checkbox" id="s8-other-electric"> Other electric (lights, outlets)</label>
+        <label><input type="checkbox" id="s8-sewer"> Sewer</label>
+        <label><input type="checkbox" id="s8-trash"> Trash</label>
+        <label><input type="checkbox" id="s8-range"> I provide the stove</label>
+        <label><input type="checkbox" id="s8-refrigerator"> I provide the refrigerator</label>
+      </div>
+    </fieldset>
+  </form>
+
+  <p id="s8-note" class="empty-note" role="status"></p>
+  <section id="s8-results" class="s8-results" aria-live="polite" hidden></section>
+
+  <section class="section">
+    <h2>What this number is, and isn't</h2>
+    <p>This is an estimate, built from the published FY2027 payment standards and County Housing's 2027 single-family utility allowance schedule. <strong>Your housing authority makes the final determination</strong> — your exact tenant portion, the utility allowance, and whether the rent itself is approved. They also check rent reasonableness: a voucher cannot pay more than similar homes in the area actually rent for, even when the payment standard is higher. Nothing here promises approval or a specific payment.</p>
+    <p>Two things worth knowing. Your portion is normally 30% of your monthly income for rent and utilities together, and at move-in it cannot go above 40% when the gross rent is over the payment standard. And the authority calculates income its own way, with deductions we can't see, so their figure can differ from the one you type here.</p>
+    <p>Qualifying for one of our homes is a separate question from what the voucher covers — our full criteria, including how the standard income requirement is reduced for voucher holders, are on the <a href="{{ '/tenant-requirements/' | url }}">Tenant Requirements</a> page. Homes available now are on <a href="{{ '/find-a-home/' | url }}">Find a Home</a>.</p>
+  </section>
+</div>
+<script src="{{ '/assets/js/section8-data.js' | url }}" defer></script>
+<script src="{{ '/assets/js/section8-calculator.js' | url }}" defer></script>
