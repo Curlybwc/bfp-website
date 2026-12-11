@@ -640,13 +640,12 @@
       hotwater: "gas", water: "tenant", electric: "1", ac: "1",
     },
     // 25 La Venta: gas heat/cooking/hot water, central cooling,
-    // everything renter-paid including the $100/mo sewer/trash
-    // reimbursement, stove and refrigerator provided. County
-    // Housing, 63031.
+    // landlord pays sewer and trash (Jen, 2026-12-11, $1,495 flat,
+    // no reimbursement), tenant pays electric and water, stove and
+    // refrigerator provided. County Housing, 63031.
     "25-la-venta": {
       authority: "county", zip: "63031", heat: "gas", cooking: "gas",
-      hotwater: "gas", water: "county", electric: "1", sewer: "1",
-      trash: "1",
+      hotwater: "gas", water: "county", electric: "1",
     },
   };
 
@@ -791,9 +790,13 @@
               "p",
               null,
               "To hold this home takes half the deposit; the other half " +
-                "is due at move-in with the first month's rent, plus " +
-                "landlord-billed utilities (such as sewer & trash) where " +
-                "they apply for this home."
+                "is due at move-in with the first month's rent" +
+                (/sewer and trash included/i.test(
+                  fact(d.facts, "utility_responsibility") || ""
+                )
+                  ? ". Sewer and trash are included in the rent."
+                  : ", plus landlord-billed utilities (such as sewer & " +
+                    "trash) where they apply for this home.")
             )
           );
           mi.appendChild(
