@@ -735,4 +735,5 @@ button.card-photo-link {
   #s8-print-sheet a { color: #111; text-decoration: none; }
   /* Paper can't click: spell every address out. */
   #s8-print-sheet .s8-print-sources a::after { content: " (" attr(href) ")"; word-break: break-all; }
+  #s8-print-sheet .s8-print-link { font-size: 7.6pt; line-height: 1.3; color: #222; margin-top: 0.35rem; word-break: break-all; }
 }

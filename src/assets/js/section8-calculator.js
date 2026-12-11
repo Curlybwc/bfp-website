@@ -482,6 +482,94 @@
       s8MaxRentHtml(x) + (hasRent ? s8CappedNoteHtml(x) : "") + s8MathFoldHtml(x);
   }
 
+  // Shareable filled-in links (Jen, 2026-12-10): every input in readable
+  // query parameters a person can eyeball and hand-edit — no blob. Defaults
+  // and blanks are omitted, so a link carries only what was actually set;
+  // authority always rides along so a ZIP never lands on a different
+  // authority than the one shared. Decoding validates every field: a
+  // mangled value is dropped, never repaired into a guess, and no rent
+  // parameter still means no answers (rent is required). Client-side only.
+  var S8_PARAM_MAPS = {
+    authority: { county: "county", necac: "necac", hudSafmr: "hud" },
+    buildingType: { singleFamily: "house", semiDetachedDuplex: "duplex",
+      rowhouseTownhouse: "townhouse", lowRiseHighRise: "apartment" },
+    fuel: { owner: "included", naturalGas: "gas", electric: "electric" },
+    water: { owner: "included", city: "city", county: "county" }
+  };
+  function s8Flip(map) {
+    var out = {};
+    Object.keys(map).forEach(function (k) { out[map[k]] = k; });
+    return out;
+  }
+  // [state field, parameter name, map name or null, default omitted]
+  var S8_PARAM_FIELDS = [
+    ["authority", "authority", "authority", null],
+    ["zip", "zip", null, ""],
+    ["propertyBeds", "home", null, "3"],
+    ["voucherBeds", "voucher", null, "3"],
+    ["buildingType", "kind", "buildingType", "singleFamily"],
+    ["rent", "rent", null, ""],
+    ["income", "income", null, ""],
+    ["heating", "heat", "fuel", "owner"],
+    ["cooking", "cooking", "fuel", "owner"],
+    ["waterHeating", "hotwater", "fuel", "owner"],
+    ["water", "water", "water", "owner"]
+  ];
+  var S8_PARAM_CHECKS = [
+    ["otherElectric", "electric"], ["sewer", "sewer"], ["trash", "trash"],
+    ["range", "stove"], ["refrigerator", "fridge"]
+  ];
+  function encodeSection8Params(s) {
+    var parts = [];
+    S8_PARAM_FIELDS.forEach(function (f) {
+      var v = s[f[0]] == null ? "" : String(s[f[0]]);
+      if (f[3] !== null && v === f[3]) return;
+      if (f[2]) v = S8_PARAM_MAPS[f[2]][v] || v;
+      if (v !== "") parts.push(f[1] + "=" + encodeURIComponent(v));
+    });
+    S8_PARAM_CHECKS.forEach(function (f) {
+      if (s[f[0]]) parts.push(f[1] + "=1");
+    });
+    return parts.join("&");
+  }
+  function decodeSection8Params(search) {
+    var q = {};
+    String(search || "").replace(/^\?/, "").split("&").forEach(function (pair) {
+      var i = pair.indexOf("=");
+      if (i > 0) {
+        try { q[pair.slice(0, i)] = decodeURIComponent(pair.slice(i + 1).replace(/\+/g, " ")); }
+        catch (e) { /* mangled escape: drop the field, keep the page */ }
+      }
+    });
+    var out = {};
+    S8_PARAM_FIELDS.forEach(function (f) {
+      var v = q[f[1]];
+      if (v === undefined) return;
+      if (f[2]) {
+        var back = s8Flip(S8_PARAM_MAPS[f[2]]);
+        // Accept the form's own value too (authority=hudSafmr), never a stranger.
+        v = back[v] || (S8_PARAM_MAPS[f[2]][v] ? v : undefined);
+        if (v === undefined) return;
+      }
+      if (f[0] === "zip" && !/^\d{5}$/.test(v)) return;
+      if ((f[0] === "propertyBeds" || f[0] === "voucherBeds") &&
+          !/^[0-9]$/.test(v)) return;
+      if (f[0] === "rent" && !(/^\d+(\.\d+)?$/.test(v) && Number(v) > 0)) return;
+      if (f[0] === "income" && !/^\d+(\.\d+)?$/.test(v)) return;
+      out[f[0]] = v;
+    });
+    // Legacy listing links: ?beds=3 set both sizes. Explicit home/voucher win.
+    if (/^[0-9]$/.test(q.beds || "")) {
+      if (out.propertyBeds === undefined) out.propertyBeds = q.beds;
+      if (out.voucherBeds === undefined) out.voucherBeds = q.beds;
+    }
+    S8_PARAM_CHECKS.forEach(function (f) {
+      if (q[f[1]] === "1" || q[f[1]] === "true") out[f[0]] = true;
+      else if (q[f[1]] === "0" || q[f[1]] === "false") out[f[0]] = false;
+    });
+    return out;
+  }
+
   if (typeof module !== "undefined" && module.exports) {
     module.exports = {
       BUILDING_TYPE_LABELS: BUILDING_TYPE_LABELS,
@@ -496,7 +584,9 @@
       calculateUtilityAllowance: calculateUtilityAllowance,
       getDefaultUtilityAllowances: getDefaultUtilityAllowances,
       calculateSection8: calculateSection8,
-      renderSection8Results: renderSection8Results
+      renderSection8Results: renderSection8Results,
+      encodeSection8Params: encodeSection8Params,
+      decodeSection8Params: decodeSection8Params
     };
   }
   if (typeof document === "undefined" || !DATA) return;
@@ -565,7 +655,8 @@
       "line with similar homes nearby. Nothing here promises approval or a specific " +
       "payment. Income here is adjusted monthly income if you knew it; the authority " +
       "figures income with its own deductions and may apply a minimum rent.</p>" +
-      '<div class="s8-print-sources">' + el("s8-sources").innerHTML + "</div>";
+      '<div class="s8-print-sources">' + el("s8-sources").innerHTML + "</div>" +
+      '<p class="s8-print-link">These numbers online: ' + shareUrl() + "</p>";
     stampPrintDate();
   }
   function stampPrintDate() {
@@ -575,6 +666,34 @@
   }
   function num(id) { var v = parseFloat(el(id).value); return isFinite(v) && v > 0 ? v : 0; }
   function say(html) { note.innerHTML = html; note.hidden = !html; }
+
+  function formState() {
+    return {
+      authority: el("s8-authority").value, zip: el("s8-zip").value.trim(),
+      propertyBeds: el("s8-property-beds").value,
+      voucherBeds: el("s8-voucher-beds").value,
+      buildingType: el("s8-building-type").value,
+      rent: el("s8-rent").value.trim(), income: el("s8-income").value.trim(),
+      heating: el("s8-heating").value, cooking: el("s8-cooking").value,
+      waterHeating: el("s8-water-heating").value, water: el("s8-water").value,
+      otherElectric: el("s8-other-electric").checked,
+      sewer: el("s8-sewer").checked, trash: el("s8-trash").checked,
+      range: el("s8-range").checked, refrigerator: el("s8-refrigerator").checked
+    };
+  }
+  function shareUrl() {
+    var q = encodeSection8Params(formState());
+    return location.origin + location.pathname + (q ? "?" + q : "");
+  }
+  // The address bar always carries the numbers on screen, so copying from
+  // there works too. A pristine page stays a clean address.
+  function syncAddressBar() {
+    var s = formState();
+    var touched = s.zip || s.rent || s.income || location.search;
+    if (!touched) return;
+    var url = shareUrl();
+    if (url !== location.href) history.replaceState(null, "", url);
+  }
 
   function zipsFor(authority) {
     return Object.keys(authority === "county" ? DATA.COUNTY_ZIP_TO_AREA
@@ -590,6 +709,7 @@
   }
 
   function render() {
+    syncAddressBar();
     var authority = el("s8-authority").value;
     var buildingType = el("s8-building-type").value;
     var uaSchedule = getUtilityAllowanceSchedule(DATA, new Date(), buildingType);
@@ -729,22 +849,43 @@
   form.addEventListener("submit", function (e) { e.preventDefault(); render(); });
   el("s8-print").addEventListener("click", function () { stampPrintDate(); window.print(); });
   window.addEventListener("beforeprint", stampPrintDate);
-  // Arriving from a listing: ?zip=63074&beds=3&rent=1500. Land on the
-  // authority that actually publishes the ZIP; an out-of-range size is not
-  // silently priced as a smaller home.
-  var q = new URLSearchParams(location.search);
-  var qZip = q.get("zip");
-  if (qZip) {
-    el("s8-authority").value = DATA.COUNTY_ZIP_TO_AREA[qZip] !== undefined ? "county"
-      : DATA.NECAC_PAYMENT_STANDARDS_BY_ZIP[qZip] ? "necac" : "hudSafmr";
-    el("s8-zip").value = qZip;
+  el("s8-copy-link").addEventListener("click", function () {
+    var url = shareUrl();
+    var done = function (msg) { el("s8-copy-note").textContent = msg; };
+    var fallback = function () {
+      var t = document.createElement("textarea");
+      t.value = url; t.style.position = "fixed"; t.style.opacity = "0";
+      document.body.appendChild(t); t.select();
+      var ok = false;
+      try { ok = document.execCommand("copy"); } catch (e) { ok = false; }
+      t.remove();
+      done(ok ? "Link copied." : "Copy didn't work here — the same link is in the address bar above.");
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(url).then(function () { done("Link copied."); }, fallback);
+    } else fallback();
+  });
+  // Arriving on a shared or listing link: every valid parameter fills the
+  // form exactly as if typed; anything mangled was already dropped by the
+  // decoder. A link with a ZIP but no authority (the old listing shape)
+  // still lands on the authority that actually publishes the ZIP.
+  var incoming = decodeSection8Params(location.search);
+  if (incoming.zip && !incoming.authority) {
+    incoming.authority = DATA.COUNTY_ZIP_TO_AREA[incoming.zip] !== undefined ? "county"
+      : DATA.NECAC_PAYMENT_STANDARDS_BY_ZIP[incoming.zip] ? "necac" : "hudSafmr";
   }
-  if (q.get("rent")) el("s8-rent").value = q.get("rent");
-  var qBeds = q.get("beds") ? Number(q.get("beds")) : undefined;
-  if (qBeds !== undefined && Number.isInteger(qBeds) && qBeds >= 0 && qBeds <= 9) {
-    el("s8-property-beds").value = String(qBeds);
-    el("s8-voucher-beds").value = String(qBeds);
-  }
+  [["authority", "s8-authority"], ["zip", "s8-zip"],
+   ["propertyBeds", "s8-property-beds"], ["voucherBeds", "s8-voucher-beds"],
+   ["buildingType", "s8-building-type"], ["rent", "s8-rent"],
+   ["income", "s8-income"], ["heating", "s8-heating"], ["cooking", "s8-cooking"],
+   ["waterHeating", "s8-water-heating"], ["water", "s8-water"]].forEach(function (p) {
+    if (incoming[p[0]] !== undefined) el(p[1]).value = incoming[p[0]];
+  });
+  [["otherElectric", "s8-other-electric"], ["sewer", "s8-sewer"],
+   ["trash", "s8-trash"], ["range", "s8-range"],
+   ["refrigerator", "s8-refrigerator"]].forEach(function (p) {
+    if (incoming[p[0]] !== undefined) el(p[1]).checked = incoming[p[0]];
+  });
   fillZipList(el("s8-authority").value);
   render();
 })();

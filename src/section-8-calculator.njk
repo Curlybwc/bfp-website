@@ -107,7 +107,9 @@ description: See what you would pay with a Housing Choice Voucher — enter the 
   <p id="s8-note" class="empty-note" role="status"></p>
   <p class="s8-print-row" id="s8-print-row" hidden>
     <button type="button" class="btn btn-primary" id="s8-print">Print this</button>
-    <span>One clean page with what you entered and where the numbers come from — handy for a caseworker. On a phone, Print can also save it as a PDF to share.</span>
+    <button type="button" class="btn btn-ghost" id="s8-copy-link">Copy link with these numbers</button>
+    <span id="s8-copy-note" role="status"></span>
+    <span>Print is one clean page with what you entered and where the numbers come from — handy for a caseworker. The link opens this page with everything already filled in. It contains the numbers you entered, including income, so share it only with who you mean to. Nothing is sent to or stored on any server.</span>
   </p>
   <section id="s8-results" class="s8-results" aria-live="polite" hidden></section>
   <section id="s8-print-sheet" aria-hidden="true"></section>
@@ -124,7 +126,8 @@ description: See what you would pay with a Housing Choice Voucher — enter the 
         <a href="https://countyhousing.org/wp-content/uploads/2026/11/2027-SAFMR-PDF.pdf">2027 Payment Standards</a>
         (20 areas; no effective date is printed on the schedule), linked from County Housing's
         <a href="https://countyhousing.org/safmr-payment-information/">SAFMR payment information page</a>.
-        Utility allowances (HUD Form-52667, by kind of home; the 2026 sheets are effective
+        Utility allowances (HUD Form-52667, by kind of home, the schedule itself on
+        page 1 of each; the 2026 sheets are effective
         January 1, 2026 and the 2027 sheets January 1, 2027):
         single-family <a href="https://countyhousing.org/wp-content/uploads/2026/01/2026-Single-Family.pdf">2026</a> /
         <a href="https://countyhousing.org/wp-content/uploads/2026/10/2027-Single-Family-Utility-Allowance.pdf">2027</a>,
@@ -141,11 +144,15 @@ description: See what you would pay with a Housing Choice Voucher — enter the 
         the page says so wherever it appears. <em>Spot held for NECAC's own schedule.</em></li>
       <li><strong>St. Louis Housing Authority (SLHA), the city.</strong> SLHA is not loaded
         as its own choice in this calculator yet, so do not read a city figure here as
-        SLHA's promise. SLHA's own documents:
-        <a href="https://www.slha.org/wp-content/uploads/2026/09/Regular-Meeting_Sept2026.pdf">September 24, 2026 board packet</a>,
-        which carries its FY 2027 payment standards by ZIP code (Resolution No. 3080, 100%
-        of HUD's Small Area figures, beginning January 1, 2027) and its 2027 utility
-        allowances (Resolution No. 3081, effective January 1, 2027); and its
+        SLHA's promise. SLHA's own pages, pulled out of its board packet so you don't
+        have to hunt through it:
+        <a href="https://bahrfamilyproperties.com/assets/docs/slha-2027-payment-standards.pdf">SLHA 2027 payment standards by ZIP code — the actual pages (PDF)</a>
+        (100% of HUD's Small Area figures, beginning January 1, 2027) and
+        <a href="https://bahrfamilyproperties.com/assets/docs/slha-2027-utility-allowances.pdf">SLHA 2027 utility allowances — the actual sheets (PDF)</a>
+        (three kinds of home, effective January 1, 2027). Both are unaltered pages from
+        SLHA's <a href="https://www.slha.org/wp-content/uploads/2026/09/Regular-Meeting_Sept2026.pdf">September 24, 2026 board packet</a>
+        — payment standards at packet pages 22–23 (Resolution No. 3080), utility
+        allowances at packet pages 27–29 (Resolution No. 3081). SLHA also publishes its
         <a href="https://www.slha.org/wp-content/uploads/2026/02/Utility-Allowance-Schedules-2026.pdf">2026 utility allowance schedules, dated January 1, 2026</a>.</li>
       <li><strong>HUD benchmark.</strong> The benchmark choice uses HUD's raw FY2027 Small
         Area Fair Market Rents. It is not any housing authority's payment standard.</li>

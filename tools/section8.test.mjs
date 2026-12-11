@@ -153,3 +153,36 @@ test("presentation: three plain answers, max rent visible, math folded shut", ()
   assert.match(noRentNoInc, /Enter the monthly rent above/);
   assert.doesNotMatch(noRentNoInc, /s8-answers|split the rent/);
 });
+
+test("share links: readable params round-trip, mangled fields drop", () => {
+  const ramona = { authority: "necac", zip: "63304", propertyBeds: "3",
+    voucherBeds: "3", buildingType: "singleFamily", rent: "2500", income: "2000",
+    heating: "naturalGas", cooking: "electric", waterHeating: "naturalGas",
+    water: "county", otherElectric: true, sewer: true, trash: true,
+    range: false, refrigerator: false };
+  const q = m.encodeSection8Params(ramona);
+  assert.equal(q, "authority=necac&zip=63304&rent=2500&income=2000&heat=gas" +
+    "&cooking=electric&hotwater=gas&water=county&electric=1&sewer=1&trash=1");
+  // Defaults omitted on the way out, restored by the form on the way in.
+  assert.deepEqual(plain(m.decodeSection8Params("?" + q)),
+    { authority: "necac", zip: "63304", rent: "2500", income: "2000",
+      heating: "naturalGas", cooking: "electric", waterHeating: "naturalGas",
+      water: "county", otherElectric: true, sewer: true, trash: true });
+  // Every non-default field survives, including kind, sizes, stove/fridge.
+  const full = { authority: "hudSafmr", zip: "63118", propertyBeds: "2",
+    voucherBeds: "4", buildingType: "semiDetachedDuplex", rent: "1500.50",
+    income: "0", heating: "electric", cooking: "naturalGas",
+    waterHeating: "electric", water: "city", otherElectric: true, sewer: true,
+    trash: true, range: true, refrigerator: true };
+  assert.deepEqual(plain(m.decodeSection8Params(m.encodeSection8Params(full))), full);
+  // Mangled or invented values are dropped, never repaired; no rent stays no rent.
+  assert.deepEqual(plain(m.decodeSection8Params(
+    "?zip=6330X&rent=-5&income=abc&home=12&heat=coal&authority=slha&sewer=maybe&trash=1")),
+    { trash: true });
+  assert.deepEqual(plain(m.decodeSection8Params("?zip=63304&rent=0")),
+    { zip: "63304" });
+  // Legacy listing shape still works; explicit sizes win over beds.
+  assert.deepEqual(plain(m.decodeSection8Params("?zip=63074&beds=2&rent=1500")),
+    { zip: "63074", rent: "1500", propertyBeds: "2", voucherBeds: "2" });
+  assert.equal(m.decodeSection8Params("?beds=2&voucher=4").voucherBeds, "4");
+});

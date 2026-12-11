@@ -593,6 +593,60 @@
     go(0);
   }
 
+  // This home in the Section 8 calculator, already filled in (Jen,
+  // 2026-12-10). Rent and bedrooms come from the home's live Ezzie
+  // facts at request time, never from this file. ZIP, authority, and
+  // utilities are here only because the public read does not carry
+  // them yet, and ONLY for homes verified field by field from their
+  // own records (AffordableHousing audit, 2026-12-10, cross-checked
+  // against each home's utility register): a home with no entry gets
+  // no link, because an unset utility renders as "included in the
+  // rent" and a wrong toggle is a wrong number handed to a tenant.
+  // Sewer/trash a tenant reimburses counts as the tenant paying it
+  // (Jen, 2026-12-10); water is the county row for both (Missouri
+  // American Water, not City of St. Louis water). Income is always
+  // left blank; voucher size starts at the home's bedrooms.
+  var CALCULATOR_HOMES = {
+    // 1428 Ramona: gas heat/cooking/hot water, central air, landlord
+    // pays sewer and trash, tenant pays electric and water, stove and
+    // refrigerator provided. NECAC, 63304.
+    "1428-ramona": {
+      authority: "necac", zip: "63304", heat: "gas", cooking: "gas",
+      hotwater: "gas", water: "county", electric: "1",
+    },
+    // 25 La Venta: gas heat/cooking/hot water, central cooling,
+    // everything renter-paid including the $100/mo sewer/trash
+    // reimbursement, stove and refrigerator provided. County
+    // Housing, 63031.
+    "25-la-venta": {
+      authority: "county", zip: "63031", heat: "gas", cooking: "gas",
+      hotwater: "gas", water: "county", electric: "1", sewer: "1",
+      trash: "1",
+    },
+  };
+
+  function calculatorLink(slug, d) {
+    var home = CALCULATOR_HOMES[slug];
+    var rent = fact(d.facts, "rent_monthly");
+    var beds = fact(d.facts, "beds");
+    if (!home || rent === null || beds === null) return null;
+    var params = [
+      ["authority", home.authority], ["zip", home.zip],
+      ["home", beds], ["voucher", beds], ["rent", rent],
+      ["heat", home.heat], ["cooking", home.cooking],
+      ["hotwater", home.hotwater], ["water", home.water],
+    ];
+    ["electric", "sewer", "trash"].forEach(function (k) {
+      if (home[k]) params.push([k, home[k]]);
+    });
+    return (
+      sitePath("section-8-calculator/") + "?" +
+      params.map(function (p) {
+        return p[0] + "=" + encodeURIComponent(p[1]);
+      }).join("&")
+    );
+  }
+
   function wireDetail(container) {
     var listingId = container.getAttribute("data-listing-id");
     var slug = container.getAttribute("data-slug");
@@ -650,6 +704,27 @@
             vch.textContent =
               "This home accepts Housing Choice Vouchers.";
             vch.style.display = "";
+          }
+        }
+        // The calculator with this home already filled in — only for
+        // a home whose own utilities are verified (see
+        // CALCULATOR_HOMES), and never on a rented home.
+        if (d.availability !== "occupied") {
+          var calcZone = container.querySelector("[data-detail-calculator]");
+          var calcHref = calculatorLink(slug, d);
+          if (calcZone && calcHref) {
+            calcZone.appendChild(document.createTextNode("Have a voucher? "));
+            var calcA = el(
+              "a", null, "See what your part would be for this home"
+            );
+            calcA.href = calcHref;
+            calcZone.appendChild(calcA);
+            calcZone.appendChild(
+              document.createTextNode(
+                " — this home's rent and utilities are already filled in; you only add your income."
+              )
+            );
+            calcZone.hidden = false;
           }
         }
         // Costs to move in (Jen, 2026-11-26) — computed from THIS
