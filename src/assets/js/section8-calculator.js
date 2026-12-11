@@ -284,6 +284,27 @@
       ? getCountyPaymentStandard(DATA, zip, beds) : null;
     el("s8-effective").textContent = beds === 0 ? "Studio" : beds + " bedroom";
     el("s8-area").textContent = county ? " · County Housing Area " + county.area : "";
+    // Utility allowance depends only on size, kind of home, and what's
+    // checked — so it is figured and shown before any early return below.
+    // A toggle must always move something on screen, even with no ZIP or
+    // income yet, and even in states where the rent payment itself is
+    // pinned (see the plain-language note with the results).
+    var ua = calculateUtilityAllowance(DATA, beds, {
+      heating: el("s8-heating").value, cooking: el("s8-cooking").value,
+      waterHeating: el("s8-water-heating").value, water: el("s8-water").value,
+      otherElectric: el("s8-other-electric").checked, sewer: el("s8-sewer").checked,
+      trash: el("s8-trash").checked, range: el("s8-range").checked,
+      refrigerator: el("s8-refrigerator").checked
+    }, buildingType);
+    el("s8-ua-total").innerHTML =
+      "Utility allowance for what you've checked: <strong>" + money(ua) +
+      " a month</strong>." +
+      (ua > 0
+        ? " That's the credit the voucher gives you toward those utilities. It counts " +
+          "as part of the rent-and-utilities total, so every dollar checked here is a " +
+          "dollar less rent the voucher can cover."
+        : " Nothing is checked yet — check each utility you would pay yourself, and " +
+          "this credit will add up here.");
     out.hidden = true;
 
     if (!zip) { say("Enter the ZIP code of the home to start."); return; }
@@ -340,13 +361,6 @@
       : authority === "necac" ? "Payment standard (NECAC, St. Charles County)"
       : "HUD FY2027 SAFMR benchmark (not a payment standard)";
 
-    var ua = calculateUtilityAllowance(DATA, beds, {
-      heating: el("s8-heating").value, cooking: el("s8-cooking").value,
-      waterHeating: el("s8-water-heating").value, water: el("s8-water").value,
-      otherElectric: el("s8-other-electric").checked, sewer: el("s8-sewer").checked,
-      trash: el("s8-trash").checked, range: el("s8-range").checked,
-      refrigerator: el("s8-refrigerator").checked
-    }, buildingType);
     var incomeRaw = el("s8-income").value.trim();
     var income = num("s8-income");
     var rentEntered = num("s8-rent");
@@ -365,6 +379,13 @@
             : "The payment standard for a " + sizeWords(beds) + " home in " + zip +
               (county ? " (County Housing Area " + county.area + ")" : "") +
               " is <strong>" + money(ps) + "</strong>. ") +
+          (ua > 0
+            ? "With the " + money(ua) + " utility allowance you checked above, that " +
+              "leaves up to <strong>" + money(Math.max(0, ps - ua)) + "</strong> for the " +
+              "rent itself at the 30% basis — check more utilities and the rent it can " +
+              "cover goes down by the same amount. "
+            : "That figure covers rent and utilities together, so utilities you check " +
+              "above will lower the rent it can cover. ") +
           "Add your monthly income and we'll split it into your part and the housing " +
           "authority's part.");
       return;
@@ -419,6 +440,30 @@
         "pass 40% of adjusted income when gross rent exceeds the standard, so this rent " +
         "needs income of at least " + money(c.minimumIncomeNeeded) + " a month, or a lower " +
         "rent. The most rent at the cap here is " + money(c.maxRentToOwnerAt40) + ".</p>";
+    }
+
+    // Say plainly what the utility checkboxes do in the state on screen.
+    // In two of the three states a headline number is pinned by the rules,
+    // and a toggle that moves nothing visible reads as broken.
+    if (c.hapPayment === 0) {
+      html += '<p class="s8-status"><strong>Why checking more utilities won\'t change ' +
+        "the rent payment from here:</strong> at this income the housing authority's part " +
+        "figures to $0, so the whole rent is yours either way. The utilities you check " +
+        "still add up in the allowance above and in your total share below.</p>";
+    } else if (c.coversAt30) {
+      html += '<p class="s8-status">Utilities you check above <strong>lower your rent ' +
+        "payment dollar for dollar</strong> — the housing authority picks up the " +
+        "difference. Your total for rent and utilities together stays at the 30% basis, " +
+        "which is why that total doesn't move.</p>";
+    } else {
+      html += '<p class="s8-status"><strong>Why checking more utilities won\'t change ' +
+        "the rent payment from here:</strong> rent and utilities together are already over " +
+        "the " + (authority === "hudSafmr" ? "benchmark" : "payment standard") +
+        ", so the housing authority is already paying its most (" + money(c.hapPayment) +
+        "). Checking sewer, trash, or any other utility can't bring more help — it " +
+        "raises your total share below and lowers the rent that can be approved. " +
+        "Uncheck a utility the landlord pays and you'll see that share come down, even " +
+        "though the rent payment itself stays put.</p>";
     }
 
     html += row(c.tenantRentPayment < 0
