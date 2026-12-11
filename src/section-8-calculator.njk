@@ -14,6 +14,7 @@ description: See what you would pay with a Housing Choice Voucher — enter the 
       <select id="s8-authority">
         <option value="county">County Housing (HASLC) — 2027 Payment Standards</option>
         <option value="necac">NECAC — St. Charles County PHA (effective July 1, 2026)</option>
+        <option value="slha">SLHA — St. Louis city</option>
         <option value="hudSafmr">HUD FY2027 SAFMR benchmark (not a payment standard)</option>
       </select>
     </label>
@@ -97,7 +98,14 @@ description: See what you would pay with a Housing Choice Voucher — enter the 
         <label><input type="checkbox" id="s8-other-electric"> I pay other electric (lights, outlets)</label>
         <label id="s8-ac-row" hidden><input type="checkbox" id="s8-air-conditioning"> I pay for air conditioning (central air on my electric)</label>
         <label><input type="checkbox" id="s8-sewer"> I pay sewer (even if billed back to me)</label>
-        <label><input type="checkbox" id="s8-trash"> I pay trash (even if billed back to me)</label>
+        <label id="s8-trash-row"><input type="checkbox" id="s8-trash"> I pay trash (even if billed back to me)</label>
+        <label id="s8-trash-slha-row" hidden>Trash
+          <select id="s8-trash-area">
+            <option value="owner">Included in the rent</option>
+            <option value="city">I pay — city trash</option>
+            <option value="county">I pay — county trash</option>
+          </select>
+        </label>
         <label><input type="checkbox" id="s8-range"> I provide the stove</label>
         <label><input type="checkbox" id="s8-refrigerator"> I provide the refrigerator</label>
       </div>
@@ -116,57 +124,15 @@ description: See what you would pay with a Housing Choice Voucher — enter the 
   <section id="s8-print-sheet" aria-hidden="true"></section>
 
   <section class="section">
-    <p><strong>This is an estimate. Your housing authority makes the final decision</strong> — your exact part, the utility credit, and whether the rent is approved. They also check that the rent is in line with similar homes nearby, so a voucher cannot pay more than the area actually rents for, even when the numbers above are higher. Nothing here promises approval or a specific payment. The full math and sources are under “Show the math” with your results.</p>
+    <p><strong>This is an estimate. Your housing authority makes the final decision.</strong> Nothing here promises approval or a specific payment.</p>
     <p>Qualifying for one of our homes is a separate question from what the voucher covers — our full criteria, including how the standard income requirement is reduced for voucher holders, are on the <a href="{{ '/tenant-requirements/' | url }}">Tenant Requirements</a> page. Homes available now are on <a href="{{ '/find-a-home/' | url }}">Find a Home</a>.</p>
   </section>
 
-  <section class="section s8-sources" id="s8-sources">
-    <h2>Where these numbers come from</h2>
-    <ul>
-      <li><strong>County Housing (HASLC), St. Louis County.</strong> Payment standards:
-        <a href="https://countyhousing.org/wp-content/uploads/2026/11/2027-SAFMR-PDF.pdf">2027 Payment Standards</a>
-        (20 areas; no effective date is printed on the schedule), linked from County Housing's
-        <a href="https://countyhousing.org/safmr-payment-information/">SAFMR payment information page</a>.
-        Utility allowances (HUD Form-52667, by kind of home, the schedule itself on
-        page 1 of each; the 2026 sheets are effective
-        January 1, 2026 and the 2027 sheets January 1, 2027):
-        single-family <a href="https://countyhousing.org/wp-content/uploads/2026/01/2026-Single-Family.pdf">2026</a> /
-        <a href="https://countyhousing.org/wp-content/uploads/2026/10/2027-Single-Family-Utility-Allowance.pdf">2027</a>,
-        duplex <a href="https://countyhousing.org/wp-content/uploads/2026/01/2026-SEMI.pdf">2026</a> /
-        <a href="https://countyhousing.org/wp-content/uploads/2026/10/2027-Semi-Detached-Utility-Allowance.pdf">2027</a>,
-        townhouse <a href="https://countyhousing.org/wp-content/uploads/2026/01/2026-ROW.pdf">2026</a> /
-        <a href="https://countyhousing.org/wp-content/uploads/2026/10/2027-Row-Utility-Allowance.pdf">2027</a>,
-        apartment building <a href="https://countyhousing.org/wp-content/uploads/2026/01/2026-LOW.pdf">2026</a> /
-        <a href="https://countyhousing.org/wp-content/uploads/2026/10/2027-Low-Rise-Utility-Allowance.pdf">2027</a>.</li>
-      <li><strong>NECAC, St. Charles County.</strong> Payment standards:
-        <a href="https://necac.org/images/pdfs/housing/sccpha-payment-standards-2026.pdf">St. Charles County PHA Payment Standards, effective July 1, 2026</a>
-        (9 ZIP codes; the same table is page 97 of NECAC's briefing packet below).
-        Utility allowances: NECAC's own schedule, pulled out of its briefing packet so
-        you don't have to hunt through it:
-        <a href="https://bahrfamilyproperties.com/assets/docs/necac-st-charles-utility-allowances-oct-2025.pdf">NECAC St. Charles County utility allowances, October 2025 — the actual table page (PDF)</a>
-        (five kinds of home: single-family through 5 bedrooms; manufactured, duplex,
-        lowrise, and larger apartments through 4). It is the unaltered "ST CHARLES
-        COUNTY HAP OCT 2025" table at page 98 of
-        <a href="https://www.necac.org/images/pdfs/housing/necac-section-8-briefing-packet.pdf">NECAC's Section 8 briefing packet</a>.
-        NECAC prints no 6-bedroom allowance, and no 5-bedroom allowance except for a
-        single-family house, so this calculator says so plainly for those sizes instead
-        of guessing.</li>
-      <li><strong>St. Louis Housing Authority (SLHA), the city.</strong> SLHA is not loaded
-        as its own choice in this calculator yet, so do not read a city figure here as
-        SLHA's promise. SLHA's own pages, pulled out of its board packet so you don't
-        have to hunt through it:
-        <a href="https://bahrfamilyproperties.com/assets/docs/slha-2027-payment-standards.pdf">SLHA 2027 payment standards by ZIP code — the actual pages (PDF)</a>
-        (100% of HUD's Small Area figures, beginning January 1, 2027) and
-        <a href="https://bahrfamilyproperties.com/assets/docs/slha-2027-utility-allowances.pdf">SLHA 2027 utility allowances — the actual sheets (PDF)</a>
-        (three kinds of home, effective January 1, 2027). Both are unaltered pages from
-        SLHA's <a href="https://www.slha.org/wp-content/uploads/2026/09/Regular-Meeting_Sept2026.pdf">September 24, 2026 board packet</a>
-        — payment standards at packet pages 22–23 (Resolution No. 3080), utility
-        allowances at packet pages 27–29 (Resolution No. 3081). SLHA also publishes its
-        <a href="https://www.slha.org/wp-content/uploads/2026/02/Utility-Allowance-Schedules-2026.pdf">2026 utility allowance schedules, dated January 1, 2026</a>.</li>
-      <li><strong>HUD benchmark.</strong> The benchmark choice uses HUD's raw FY2027 Small
-        Area Fair Market Rents. It is not any housing authority's payment standard.</li>
-    </ul>
-  </section>
+  {# Filled by section8-calculator.js with ONLY the picked authority's
+     documents (Jen, 2026-12-10: footnotes for every authority at once
+     are visual clutter, and they spilled the printed sheet past one
+     page). Same block on screen and on paper. #}
+  <section class="section s8-sources" id="s8-sources"></section>
 </div>
 <script src="{{ '/assets/js/section8-data.js' | url }}" defer></script>
 <script src="{{ '/assets/js/section8-calculator.js' | url }}" defer></script>

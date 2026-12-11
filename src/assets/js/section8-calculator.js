@@ -3,7 +3,7 @@
 // from the Integrity fix merged 2026-12-10 (PR #60, a537932):
 // src/data/section8Standards.ts + src/lib/section8Math.ts. Tables come from
 // section8-data.js, generated from the shared section8-canonical.json.
-// Three distinct sources, never blended or relabeled:
+// Four distinct sources, never blended or relabeled:
 //   1. County Housing 2027 Payment Standards — the authority's adopted
 //      schedule, 20 printed areas, only the 55 ZIPs it prints. No effective
 //      date is printed, so none is asserted anywhere on this page.
@@ -12,6 +12,11 @@
 //      This is NOT any named authority's payment standard, and the page
 //      says so wherever the figure appears. HUD publishes Efficiency-4BR;
 //      5BR/6BR are HUD-method estimates and are always labeled estimated.
+//   4. SLHA (St. Louis city), date-aware: 2026 Resolution 3057 (57 ZIPs,
+//      Efficiency-9BR, 100% column) through Dec 31, 2026; 2027 Resolution
+//      3080 (76 ZIPs, Efficiency-4BR only) from Jan 1, 2027, with SLHA's
+//      own utility schedules both years. From slha-data-2026-12-10.json,
+//      not yet in the canonical; parity in section8-slha-parity-addendum.md.
 // Labels and result order are reframed for a tenant: your payment first.
 // Investor-only inputs (address, rent comps) are dropped; no calculation is
 // dropped and no new cap or rule is added.
@@ -197,6 +202,81 @@
       "unit. We won't figure answers off a smaller size or off $0.";
   }
 
+  // --- SLHA (St. Louis Housing Authority, the city) ----------------------
+  // Date-aware both halves. Standards: 2026 Resolution 3057, 57 ZIPs,
+  // Efficiency-9BR, the 100% column (the packet prints 100/110/120 and
+  // never expressly names the adopted percent; 100% is evidenced by the
+  // FY2026 SEMAP certification entering PS = FMR = this table's 63101 100%
+  // row, staff reporting FY2027 as generally an increase, and 2027's
+  // express 100% — slha-evidence-2026-12-10.md. Tenant prose does not
+  // carry that caveat). 63017 5/6BR 2026 are a printed misprint (63144's
+  // dollars), coded as printed. 2027 Resolution 3080: 76 ZIPs,
+  // Efficiency-4BR ONLY — no 5BR+ figure exists, and 19 of its ZIPs have
+  // no 2026 figure. Utility allowances: 2026 Resolution 3056 / 2027
+  // Resolution 3081, three general types, 0-8BR, trash split city $14 /
+  // county $20. The 2026 site-specific Arlington Grove / North Sarah
+  // sheets are deliberately not in the UI. SLHA's table includes county
+  // ZIPs County Housing also serves — the voucher picks the authority,
+  // so overlap never blocks.
+  var SLHA_BUILDING_TYPE_LABELS = {
+    singleFamily: "Single-Family / Townhouse / Manufactured",
+    semiDetachedDuplex: "Duplex / Two-Family Flat",
+    lowRiseHighRise: "Apartment Building"
+  };
+  function slhaYear(date) { return (date || new Date()).getFullYear() >= 2027 ? 2027 : 2026; }
+  function getSlhaPaymentStandard(data, zip, bedrooms, date) {
+    var year = slhaYear(date);
+    var arr = data.SLHA_PAYMENT_STANDARDS_BY_ZIP[year][zip];
+    if (!arr || !validBeds(bedrooms, arr.length - 1)) return null;
+    return { amount: arr[bedrooms], year: year, estimated: false };
+  }
+  function getSlhaUtilityAllowanceSchedule(data, date, buildingType) {
+    var year = slhaYear(date);
+    if (!data.SLHA_UTILITY_ALLOWANCE_SCHEDULES[year][buildingType]) buildingType = "singleFamily";
+    var d = data.SLHA_UTILITY_ALLOWANCE_SCHEDULES[year][buildingType];
+    return { isSlha: true, year: year, buildingType: buildingType, rows: d.rows,
+      effectiveDate: d.effectiveDate, unitTypeAsPrinted: d.unitTypeAsPrinted,
+      label: "SLHA " + year + " utility allowance — " +
+        SLHA_BUILDING_TYPE_LABELS[buildingType] };
+  }
+  // Tenant-paid items only. Null past the printed 0-8BR table, for a fuel
+  // SLHA does not print, and for tenant trash with no city/county named —
+  // SLHA prints two trash rows, so a bare "trash" has no one figure.
+  function calculateSlhaUtilityAllowance(data, bedrooms, selections, buildingType, date) {
+    if (!validBeds(bedrooms, 8)) return null;
+    var rows = getSlhaUtilityAllowanceSchedule(data, date, buildingType).rows;
+    var i = bedrooms, total = 0, bad = false;
+    function add(map, value) {
+      if (value === "owner" || value === undefined) return;
+      if (!map[value]) { bad = true; return; }
+      total += rows[map[value]][i];
+    }
+    add({ naturalGas: "heatingNaturalGas", electric: "heatingElectric" }, selections.heating);
+    add({ naturalGas: "cookingNaturalGas", electric: "cookingElectric" }, selections.cooking);
+    add({ naturalGas: "waterHeatingNaturalGas", electric: "waterHeatingElectric" },
+      selections.waterHeating);
+    add({ city: "waterCity", county: "waterCounty" }, selections.water);
+    if (selections.trash) {
+      var area = selections.trashArea ||
+        (selections.trash === "city" || selections.trash === "county" ? selections.trash : null);
+      if (area === "city") total += rows.trashCity[i];
+      else if (area === "county") total += rows.trashCounty[i];
+      else bad = true;
+    }
+    if (bad) return null;
+    if (selections.airConditioning) total += rows.airConditioning[i];
+    if (selections.otherElectric) total += rows.otherElectric[i];
+    if (selections.sewer) total += rows.sewer[i];
+    if (selections.range) total += rows.range[i];
+    if (selections.refrigerator) total += rows.refrigerator[i];
+    return total;
+  }
+  function slhaGapSentence(bedrooms, year) {
+    return "SLHA does not print a " + bedrooms + "-bedroom utility allowance — its " +
+      year + " schedule stops at 8 bedrooms. Ask SLHA for the allowance for this " +
+      "unit. We won't figure answers off a smaller size or off $0.";
+  }
+
   var DEFAULT_UTILITY_SELECTIONS = {
     heating: "naturalGas", cooking: "electric", waterHeating: "naturalGas",
     water: "county", otherElectric: true, sewer: true, trash: true,
@@ -309,6 +389,10 @@
     if (x.authority === "necac") {
       return '<p class="s8-mode-tag"><strong>NECAC, St. Charles County.</strong> The utility ' +
         "credit is NECAC's own October 2025 schedule for this kind of home.</p>";
+    }
+    if (x.authority === "slha") {
+      return '<p class="s8-mode-tag"><strong>SLHA, St. Louis city.</strong> ' +
+        x.uaSchedule.year + " payment standard and utility credit.</p>";
     }
     return "";
   }
@@ -519,35 +603,95 @@
         "the same way at renewal, so a share can drift past 40% later if rent rises or " +
         "income falls.</p>";
     }
-    html += '<p class="s8-status"><strong>Where the numbers come from.</strong> A payment ' +
-      "standard is the most the voucher is built to cover, rent and utilities together — " +
-      "and it depends on where the home is, which is why the same voucher goes further " +
-      "in some neighborhoods than others. County Housing groups its ZIP codes into 20 " +
-      "areas and publishes one standard per area; your ZIP code's area sets your figure. " +
-      "NECAC, which runs the St. Charles County program, publishes its own standards. If " +
-      "a ZIP code is on neither schedule, this page can show HUD's raw Small Area Fair " +
-      "Market Rent as a benchmark — clearly labeled, because a benchmark is not a " +
-      "payment standard and not what you'll be paid.</p>";
-    html += '<p class="s8-status">Your share is normally 30% of your adjusted monthly ' +
-      "income for rent and utilities together. Above the payment standard it rises dollar " +
-      "for dollar — a rent a little over the standard puts you a little over 30%, not " +
-      "automatically at 40%. The 40% limit is a ceiling that applies at initial lease-up, " +
-      "when you first sign, and it is not re-applied the same way at renewal. And the " +
-      "authority calculates income its own way, with deductions and possibly a minimum " +
-      "rent we can't see, so their figure can differ from the one you type here.</p>";
-    html += '<p class="s8-status"><strong>Sources.</strong> ' + x.psLabel + ": " + money(ps) +
-      (x.estimated ? " (HUD-method estimate)" : "") + ". Utility allowance: " +
-      (x.uaSchedule.isNecac
-        ? x.uaSchedule.label + " — NECAC's own \"ST CHARLES COUNTY HAP OCT 2025\" table, " +
-          x.uaSchedule.unitTypeAsPrinted + " (" + x.uaSchedule.printedBedrooms + ' as printed), ' +
-          '<a href="' + NECAC_UA_PAGE_URL + '">the actual table page (PDF)</a>, unaltered ' +
-          'page 98 of <a href="' + NECAC_PACKET_URL + '">NECAC\'s Section 8 briefing packet</a>.'
-        : x.uaSchedule.label + " — County Housing / HUD Form-52667, " +
-          x.uaSchedule.unitTypeAsPrinted + ", effective " + x.uaSchedule.effectiveDate +
-          (x.uaSchedule.sourceUrl
-            ? ' (<a href="' + x.uaSchedule.sourceUrl + '">published schedule</a>)' : "") +
-          ". The schedule switches on its printed effective date.") + "</p>";
+    // No Sources block and no explanation paragraphs in the fold (Jen,
+    // 2026-12-10): one Sources list total on the page, at the bottom.
     return html + "</details>";
+  }
+
+
+  // Sources, on screen and on paper (Jen, 2026-12-10, after printing it
+  // herself and seeing two pages of URL soup): ONLY the authority picked
+  // in the dropdown, just the labels, one item per line, with the Open
+  // after. No explanatory paragraphs, no inline addresses. Print shows
+  // the clean address under each label instead of a button, and the
+  // paper sheet carries no links at all — so no browser add-on can print
+  // its own "Open" buttons into the sheet, which is exactly what happened
+  // in Jen's printout. Documents are clean copies hosted here (the
+  // authorities' own paths are unprintable wp-content strings); labels
+  // name the authority, document, and date.
+  var S8_DOCS = "https://bahrfamilyproperties.com/assets/docs/";
+  function s8PrettyDate(d) {
+    var m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(d || "");
+    if (!m) return d;
+    return ["January","February","March","April","May","June","July","August",
+      "September","October","November","December"][Number(m[1]) - 1] + " " +
+      Number(m[2]) + ", " + m[3];
+  }
+  function s8CountyUaItem(ua) {
+    var base = (ua.sourceUrl || "").split("/").pop().replace(/\.pdf$/i, "").toLowerCase();
+    return { label: "County Housing Utility Allowance — " +
+        (BUILDING_TYPE_LABELS[ua.buildingType] || ua.unitTypeAsPrinted) +
+        ", effective " + s8PrettyDate(ua.effectiveDate),
+      url: base ? S8_DOCS + "county-housing-utility-allowance-" + base + ".pdf"
+        : ua.sourceUrl };
+  }
+  // Jen's exact shape (2026-12-10): heading "Sources", the authority,
+  // document labels with dates, one per line, Open after. No explanation.
+  function s8SourceItems(x) {
+    var ua = x.uaSchedule;
+    if (x.authority === "necac") {
+      return { authority: "NECAC St. Charles County", note: "", items: [
+        { label: "St. Charles County PHA Payment Standards effective July 1, 2026",
+          url: S8_DOCS + "necac-st-charles-payment-standards-2026.pdf" },
+        { label: "NECAC St. Charles County Utility Allowances October 2025",
+          url: NECAC_UA_PAGE_URL },
+        { label: "NECAC Section 8 Briefing Packet", url: NECAC_PACKET_URL } ] };
+    }
+    if (x.authority === "slha") {
+      return ua.year === 2027
+        ? { authority: "SLHA — St. Louis Housing Authority", note: "", items: [
+            { label: "SLHA Payment Standards 2027 (Resolution 3080)",
+              url: S8_DOCS + "slha-2027-payment-standards.pdf" },
+            { label: "SLHA Utility Allowances 2027 (Resolution 3081)",
+              url: S8_DOCS + "slha-2027-utility-allowances.pdf" },
+            { label: "SLHA Board Packet, September 24, 2026",
+              url: "https://www.slha.org/wp-content/uploads/2026/09/Regular-Meeting_Sept2026.pdf" } ] }
+        : { authority: "SLHA — St. Louis Housing Authority", note: "", items: [
+            { label: "SLHA Payment Standards 2026 (Resolution 3057)",
+              url: S8_DOCS + "slha-2026-payment-standards.pdf" },
+            { label: "SLHA Utility Allowance Schedules 2026",
+              url: S8_DOCS + "slha-2026-utility-allowances.pdf" },
+            { label: "SLHA Board Packet, October 23, 2025",
+              url: "https://www.slha.org/wp-content/uploads/2025/10/Regular-Meeting.pdf" } ] };
+    }
+    if (x.authority === "hudSafmr") {
+      return { authority: "HUD", note: "Benchmark only — not a payment standard. " +
+          "City voucher? Pick SLHA above.",
+        items: [
+          { label: "HUD FY2027 Small Area Fair Market Rents", url: "" },
+          s8CountyUaItem(ua) ] };
+    }
+    return { authority: "County Housing (HASLC)", note: "", items: [
+      { label: "County Housing 2027 Payment Standards",
+        url: S8_DOCS + "county-housing-2027-payment-standards.pdf" },
+      s8CountyUaItem(ua) ] };
+  }
+  function s8SourcesHtml(x, forPrint) {
+    var src = s8SourceItems(x);
+    var html = "<h2>Sources</h2>" +
+      '<p class="s8-sources-authority">' + src.authority + "</p>";
+    if (src.note) html += '<p class="s8-sources-note">' + src.note + "</p>";
+    html += '<ul class="s8-source-list">' + src.items.map(function (it) {
+      if (forPrint) {
+        return '<li><span class="s8-source-label">' + it.label + "</span>" +
+          (it.url ? '<span class="s8-source-url">' +
+            it.url.replace(/^https:\/\//, "") + "</span>" : "") + "</li>";
+      }
+      return '<li><span class="s8-source-label">' + it.label + "</span>" +
+        (it.url ? ' <button type="button" class="s8-open" data-url="' + it.url +
+          '">Open</button>' : "") + "</li>";
+    }).join("") + "</ul>";
+    return html;
   }
 
   // One entry point for the results panel, so the DOM wiring and the tests
@@ -567,7 +711,7 @@
   // mangled value is dropped, never repaired into a guess, and no rent
   // parameter still means no answers (rent is required). Client-side only.
   var S8_PARAM_MAPS = {
-    authority: { county: "county", necac: "necac", hudSafmr: "hud" },
+    authority: { county: "county", necac: "necac", slha: "slha", hudSafmr: "hud" },
     buildingType: { singleFamily: "house", semiDetachedDuplex: "duplex",
       rowhouseTownhouse: "townhouse", lowRiseHighRise: "apartment",
       manufacturedHome: "manufactured", lowriseApartment: "lowrise",
@@ -610,7 +754,13 @@
       if (v !== "") parts.push(f[1] + "=" + encodeURIComponent(v));
     });
     S8_PARAM_CHECKS.forEach(function (f) {
-      if (s[f[0]]) parts.push(f[1] + "=1");
+      if (!s[f[0]]) return;
+      // SLHA prints city and county trash rows: trash=city / trash=county.
+      // Every other authority keeps the plain trash=1 old links carry.
+      if (f[0] === "trash" && s.authority === "slha" &&
+          (s.trashArea === "city" || s.trashArea === "county")) {
+        parts.push("trash=" + s.trashArea);
+      } else parts.push(f[1] + "=1");
     });
     return parts.join("&");
   }
@@ -649,6 +799,9 @@
       if (q[f[1]] === "1" || q[f[1]] === "true") out[f[0]] = true;
       else if (q[f[1]] === "0" || q[f[1]] === "false") out[f[0]] = false;
     });
+    if (q.trash === "city" || q.trash === "county") {
+      out.trash = true; out.trashArea = q.trash;
+    }
     return out;
   }
 
@@ -656,6 +809,7 @@
     module.exports = {
       BUILDING_TYPE_LABELS: BUILDING_TYPE_LABELS,
       NECAC_BUILDING_TYPE_LABELS: NECAC_BUILDING_TYPE_LABELS,
+      SLHA_BUILDING_TYPE_LABELS: SLHA_BUILDING_TYPE_LABELS,
       DEFAULT_UTILITY_SELECTIONS: DEFAULT_UTILITY_SELECTIONS,
       DEFAULT_UTILITY_ASSUMPTIONS: DEFAULT_UTILITY_ASSUMPTIONS,
       INCOME_FLOOR_CAUTION_MONTHLY: INCOME_FLOOR_CAUTION_MONTHLY,
@@ -669,9 +823,15 @@
       getNecacUtilityAllowanceSchedule: getNecacUtilityAllowanceSchedule,
       calculateNecacUtilityAllowance: calculateNecacUtilityAllowance,
       necacGapSentence: necacGapSentence,
+      slhaYear: slhaYear,
+      getSlhaPaymentStandard: getSlhaPaymentStandard,
+      getSlhaUtilityAllowanceSchedule: getSlhaUtilityAllowanceSchedule,
+      calculateSlhaUtilityAllowance: calculateSlhaUtilityAllowance,
+      slhaGapSentence: slhaGapSentence,
       getDefaultUtilityAllowances: getDefaultUtilityAllowances,
       calculateSection8: calculateSection8,
       renderSection8Results: renderSection8Results,
+      s8SourcesHtml: s8SourcesHtml,
       encodeSection8Params: encodeSection8Params,
       decodeSection8Params: decodeSection8Params
     };
@@ -700,14 +860,19 @@
       list.push(el("s8-water").value === "tenant"
         ? "Water" : "Water (" + el("s8-water").value + ")");
     }
-    if (el("s8-authority").value === "necac" && el("s8-air-conditioning").checked) {
+    if (el("s8-authority").value !== "county" && el("s8-authority").value !== "hudSafmr" &&
+        el("s8-air-conditioning").checked) {
       list.push("Air conditioning");
     }
+    if (el("s8-authority").value === "slha" && el("s8-trash-area").value !== "owner") {
+      list.push("Trash (" + el("s8-trash-area").value + ")");
+    }
     [["s8-other-electric", "Other electric (lights, outlets)"],
-     ["s8-sewer", "Sewer"], ["s8-trash", "Trash"],
+     ["s8-sewer", "Sewer"],
+     ["s8-trash", el("s8-authority").value === "slha" ? "" : "Trash"],
      ["s8-range", "Stove provided by tenant"],
      ["s8-refrigerator", "Refrigerator provided by tenant"]].forEach(function (pair) {
-      if (el(pair[0]).checked) list.push(pair[1]);
+      if (pair[1] && el(pair[0]).checked) list.push(pair[1]);
     });
     return list.length ? list.join(", ") : "None checked — everything included in the rent";
   }
@@ -715,22 +880,27 @@
   // caseworker. Rebuilt from the same render pieces on every valid render,
   // and cleared at the top of every render so paper can never carry stale
   // numbers. The technical fold stays on screen; the sheet carries the
-  // answers, the inputs, and the same source footnotes as the page.
+  // answers, the inputs, and ONLY the sources for the authority used
+  // (Jen printed the all-authorities version 2026-12-10: it spilled
+  // past one page and buried the two documents that mattered).
   function buildPrintSheet(x) {
     var hasRent = x.rentEntered > 0;
+    var authorityName = { county: "County Housing (HASLC)",
+      necac: "NECAC — St. Charles County", slha: "SLHA — St. Louis city",
+      hudSafmr: "HUD FY2027 benchmark" }[x.authority] || selectedText("s8-authority");
     var inputs = [
-      ["Housing authority choice", selectedText("s8-authority")],
-      ["ZIP code of the home", x.zip],
-      ["Bedrooms in the home / on the voucher",
-        selectedText("s8-property-beds") + " / " + selectedText("s8-voucher-beds") +
+      ["Housing authority", authorityName],
+      ["ZIP code", x.zip],
+      ["Bedrooms — home / voucher",
+        el("s8-property-beds").value + " / " + el("s8-voucher-beds").value +
         " (figured as " + (x.beds === 0 ? "studio" : x.beds + " bedroom") + ")"],
-      ["Kind of home", selectedText("s8-building-type")],
+      ["Kind of home", selectedText("s8-building-type").replace(/\s*\([^)]*\)$/, "")],
       ["Monthly rent", hasRent ? money(x.rent) : "Not entered"],
       ["Adjusted monthly income", x.hasIncome ? money(x.income) : "Not entered"],
       ["Utilities the tenant pays for", utilitiesPaidList()],
-      ["Utility credit for those utilities", money(x.ua) + " a month"],
-      ["Utility credit schedule", x.uaSchedule.label],
-      [x.psLabel, money(x.ps) + (x.estimated ? " (estimated)" : "")]
+      ["Utility credit", money(x.ua) + " a month"],
+      [x.authority === "hudSafmr" ? "HUD benchmark" : "Payment standard",
+        money(x.ps) + (x.estimated ? " (estimated)" : "")]
     ];
     el("s8-print-sheet").innerHTML =
       '<p class="s8-print-brand">Bahr Family Properties</p>' +
@@ -743,13 +913,11 @@
       "<h2>What you entered</h2>" +
       inputs.map(function (r) { return row(r[0], r[1]); }).join("") +
       '<p class="s8-print-disclaimer"><strong>This is an estimate. Your housing ' +
-      "authority makes the final decision</strong> — your exact part, the utility " +
-      "credit, and whether the rent is approved. They also check that the rent is in " +
-      "line with similar homes nearby. Nothing here promises approval or a specific " +
-      "payment. Income here is adjusted monthly income if you knew it; the authority " +
-      "figures income with its own deductions and may apply a minimum rent.</p>" +
-      '<div class="s8-print-sources">' + el("s8-sources").innerHTML + "</div>" +
-      '<p class="s8-print-link">These numbers online: ' + shareUrl() + "</p>";
+      "authority makes the final decision.</strong> Nothing here promises approval " +
+      "or a specific payment.</p>" +
+      '<div class="s8-print-sources">' + s8SourcesHtml(x, true) + "</div>" +
+      '<p class="s8-print-link">Run it again: bahrfamilyproperties.com/section-8-calculator/ ' +
+      "— everything entered is listed above.</p>";
     stampPrintDate();
   }
   function stampPrintDate() {
@@ -770,10 +938,13 @@
       heating: el("s8-heating").value, cooking: el("s8-cooking").value,
       waterHeating: el("s8-water-heating").value, water: el("s8-water").value,
       otherElectric: el("s8-other-electric").checked,
-      sewer: el("s8-sewer").checked, trash: el("s8-trash").checked,
+      sewer: el("s8-sewer").checked,
+      trash: el("s8-authority").value === "slha"
+        ? el("s8-trash-area").value !== "owner" : el("s8-trash").checked,
+      trashArea: el("s8-trash-area").value,
       range: el("s8-range").checked, refrigerator: el("s8-refrigerator").checked,
-      airConditioning: el("s8-authority").value === "necac" &&
-        el("s8-air-conditioning").checked
+      airConditioning: (el("s8-authority").value === "necac" ||
+        el("s8-authority").value === "slha") && el("s8-air-conditioning").checked
     };
   }
   function shareUrl() {
@@ -807,11 +978,22 @@
   }
   function applyAuthorityUi(authority) {
     if (uiAuthority === authority) return;
-    var necac = authority === "necac";
+    var necac = authority === "necac", slha = authority === "slha";
+    // Trash carries across the switch: SLHA's select names city or county
+    // (city first, visible and changeable), the others keep the checkbox.
+    if (slha && el("s8-trash").checked && el("s8-trash-area").value === "owner") {
+      el("s8-trash-area").value = "city";
+    }
+    if (!slha && uiAuthority === "slha") {
+      el("s8-trash").checked = el("s8-trash-area").value !== "owner";
+    }
     var type = el("s8-building-type").value;
     if (necac) {
       type = { rowhouseTownhouse: "singleFamily",
         lowRiseHighRise: "lowriseApartment" }[type] || type;
+    } else if (slha) {
+      type = { rowhouseTownhouse: "singleFamily", manufacturedHome: "singleFamily",
+        lowriseApartment: "lowRiseHighRise", largerApartments: "lowRiseHighRise" }[type] || type;
     } else {
       type = { manufacturedHome: "singleFamily", lowriseApartment: "lowRiseHighRise",
         largerApartments: "lowRiseHighRise" }[type] || type;
@@ -821,7 +1003,10 @@
       ["manufacturedHome", "Manufactured home (through 4 bedrooms)"],
       ["semiDetachedDuplex", "Duplex / semi-detached (through 4 bedrooms)"],
       ["lowriseApartment", "Lowrise apartment (through 4 bedrooms)"],
-      ["largerApartments", "Larger apartments (through 4 bedrooms)"]] : [
+      ["largerApartments", "Larger apartments (through 4 bedrooms)"]] : slha ? [
+      ["singleFamily", "Single-family / townhouse / manufactured"],
+      ["semiDetachedDuplex", "Duplex / two-family flat"],
+      ["lowRiseHighRise", "Apartment building"]] : [
       ["singleFamily", "Single-family house"],
       ["semiDetachedDuplex", "Duplex / semi-detached"],
       ["rowhouseTownhouse", "Townhouse / rowhouse"],
@@ -843,13 +1028,16 @@
       ? [["owner", "Included in the rent"], ["tenant", "I pay — water"]]
       : [["owner", "Included in the rent"], ["city", "I pay — city water"],
          ["county", "I pay — county water"]], water);
-    el("s8-ac-row").hidden = !necac;
+    el("s8-ac-row").hidden = !(necac || slha);
+    el("s8-trash-row").hidden = slha;
+    el("s8-trash-slha-row").hidden = !slha;
     uiAuthority = authority;
   }
 
   function zipsFor(authority) {
     return Object.keys(authority === "county" ? DATA.COUNTY_ZIP_TO_AREA
       : authority === "necac" ? DATA.NECAC_PAYMENT_STANDARDS_BY_ZIP
+      : authority === "slha" ? DATA.SLHA_PAYMENT_STANDARDS_BY_ZIP[slhaYear()]
       : DATA.HUD_SAFMR_BY_ZIP).sort();
   }
   // The ZIP list follows the authority picked; County ZIPs carry their area.
@@ -867,7 +1055,9 @@
     var buildingType = el("s8-building-type").value;
     var uaSchedule = authority === "necac"
       ? getNecacUtilityAllowanceSchedule(DATA, buildingType)
-      : getUtilityAllowanceSchedule(DATA, new Date(), buildingType);
+      : authority === "slha"
+        ? getSlhaUtilityAllowanceSchedule(DATA, new Date(), buildingType)
+        : getUtilityAllowanceSchedule(DATA, new Date(), buildingType);
     el("s8-authority-note").innerHTML =
       authority === "county"
         ? "County Housing's adopted schedule: 20 areas, the 55 ZIP codes it prints. " +
@@ -877,6 +1067,10 @@
           "2026), and the utility credit below is NECAC's own October 2025 St. Charles " +
           "County schedule — its five printed kinds of home, its fuels, one water row, " +
           "and its own air conditioning row."
+      : authority === "slha"
+        ? "SLHA's " + uaSchedule.year + " schedule: " + zipsFor("slha").length +
+          " ZIP codes" + (uaSchedule.year === 2027 ? ", studio through 4 bedrooms." : ".") +
+          " Standards and utility credit switch January 1."
         : "Raw HUD Small Area Fair Market Rents for 268 ZIP codes. <strong>This is a " +
           "benchmark, not a payment standard</strong> — not what any housing authority " +
           "has promised to pay. The authority that serves the home sets the real " +
@@ -886,11 +1080,18 @@
       ? "Utility credit schedule — " + uaSchedule.label + '. Source: NECAC briefing ' +
         'packet, "ST CHARLES COUNTY HAP OCT 2025" table (packet page 98), ' +
         uaSchedule.unitTypeAsPrinted + ", printed " + uaSchedule.printedBedrooms + "."
-      : "Utility credit schedule — " + uaSchedule.label + ". Source: County Housing / " +
+      : uaSchedule.isSlha
+        ? "Utility credit schedule — " + uaSchedule.label + ", effective " +
+          uaSchedule.effectiveDate + "."
+        : "Utility credit schedule — " + uaSchedule.label + ". Source: County Housing / " +
         "HUD Form-52667, " + uaSchedule.unitTypeAsPrinted + ", effective " +
         uaSchedule.effectiveDate + ". The schedule switches on its printed effective date.";
 
     var zip = el("s8-zip").value.trim();
+    // Footnotes follow the dropdown (Jen, 2026-12-10): only the picked
+    // authority's documents, on screen exactly as on paper.
+    el("s8-sources").innerHTML =
+      s8SourcesHtml({ authority: authority, zip: zip, uaSchedule: uaSchedule });
     var beds = Math.min(Number(el("s8-property-beds").value),
                         Number(el("s8-voucher-beds").value));
     var county = authority === "county" && /^\d{5}$/.test(zip)
@@ -906,16 +1107,23 @@
       heating: el("s8-heating").value, cooking: el("s8-cooking").value,
       waterHeating: el("s8-water-heating").value, water: el("s8-water").value,
       otherElectric: el("s8-other-electric").checked, sewer: el("s8-sewer").checked,
-      trash: el("s8-trash").checked, range: el("s8-range").checked,
+      trash: authority === "slha" ? el("s8-trash-area").value !== "owner"
+        : el("s8-trash").checked,
+      trashArea: el("s8-trash-area").value,
+      range: el("s8-range").checked,
       refrigerator: el("s8-refrigerator").checked,
-      airConditioning: authority === "necac" && el("s8-air-conditioning").checked
+      airConditioning: (authority === "necac" || authority === "slha") &&
+        el("s8-air-conditioning").checked
     };
     var ua = authority === "necac"
       ? calculateNecacUtilityAllowance(DATA, beds, selections, buildingType)
-      : calculateUtilityAllowance(DATA, beds, selections, buildingType);
+      : authority === "slha"
+        ? calculateSlhaUtilityAllowance(DATA, beds, selections, buildingType)
+        : calculateUtilityAllowance(DATA, beds, selections, buildingType);
     el("s8-ua-total").innerHTML = ua === null
       ? "<strong>No printed utility credit for this size.</strong> " +
         (authority === "necac" ? necacGapSentence(DATA, beds, buildingType)
+          : authority === "slha" ? slhaGapSentence(beds, uaSchedule.year)
           : "This schedule does not print that combination — ask your housing authority.")
       :
       "Utility allowance for what you've checked: <strong>" + money(ua) +
@@ -936,7 +1144,9 @@
     var inCounty = DATA.COUNTY_ZIP_TO_AREA[zip] !== undefined;
     var inNecac = !!DATA.NECAC_PAYMENT_STANDARDS_BY_ZIP[zip];
     var inHud = !!DATA.HUD_SAFMR_BY_ZIP[zip];
-    var listed = authority === "county" ? inCounty : authority === "necac" ? inNecac : inHud;
+    var inSlha = !!DATA.SLHA_PAYMENT_STANDARDS_BY_ZIP[slhaYear()][zip];
+    var listed = authority === "county" ? inCounty : authority === "necac" ? inNecac
+      : authority === "slha" ? inSlha : inHud;
     if (!listed) {
       if (authority === "county" && inNecac) {
         say(zip + " is not on County Housing's printed schedule — it's a St. Charles " +
@@ -954,9 +1164,17 @@
            : inHud ? ". The HUD benchmark above has HUD's raw figure, but a benchmark is " +
              "not a payment standard — check with the authority that serves " + zip + "."
            : "."));
+      } else if (authority === "slha") {
+        say(zip + " is not on SLHA's " + slhaYear() + " schedule (" +
+          zipsFor("slha").length + " ZIP codes), so we won't guess a figure for it." +
+          (inCounty ? " It is on County Housing's schedule — pick County Housing above."
+           : inNecac ? " It is one of NECAC's St. Charles County ZIP codes — pick NECAC above."
+           : inHud ? " The HUD benchmark above has HUD's raw figure, but a benchmark is " +
+             "not a payment standard — check with the authority that serves " + zip + "."
+           : " Your caseworker can give you the exact standard."));
       } else {
         say("We don't have a figure for " + zip + ". This calculator covers County " +
-          "Housing's 55 printed ZIP codes, NECAC's 9, and HUD's 268-ZIP benchmark for " +
+          "Housing's 55 printed ZIP codes, NECAC's 9, SLHA's, and HUD's 268-ZIP benchmark for " +
           "the greater St. Louis area. We won't guess from a nearby ZIP — your " +
           "caseworker can give you the exact standard for " + zip + ".");
       }
@@ -967,13 +1185,19 @@
       : authority === "necac"
         ? (function () { var a = getNecacPaymentStandard(DATA, zip, beds);
             return a == null ? null : { amount: a, estimated: false }; })()
+      : authority === "slha" ? getSlhaPaymentStandard(DATA, zip, beds)
         : getHudSafmr(DATA, zip, beds);
     if (!standard) {
       say(authority === "necac"
         ? "NECAC publishes through 6 bedrooms, so there is no " + beds + "-bedroom " +
           "figure to show here — and we won't pass off a smaller home's number as yours. " +
           "Ask your caseworker what NECAC allows for your voucher size."
-        : "HUD's benchmark stops at 6 bedrooms, so there is no " + beds + "-bedroom " +
+        : authority === "slha"
+          ? "SLHA does not print a " + beds + "-bedroom standard for " + slhaYear() +
+            " — its schedule stops at " + (slhaYear() === 2027 ? "4" : "9") +
+            " bedrooms, and we won't pass off a smaller home's number as yours. " +
+            "Ask SLHA what it allows for your voucher size."
+          : "HUD's benchmark stops at 6 bedrooms, so there is no " + beds + "-bedroom " +
           "figure to show here — and we won't pass off a smaller home's number as yours. " +
           "Your housing authority sets larger sizes; ask your caseworker.");
       return;
@@ -982,11 +1206,13 @@
     var psLabel = authority === "county"
       ? "Payment standard (County Housing 2027 — Area " + standard.area + ")"
       : authority === "necac" ? "Payment standard (NECAC, St. Charles County)"
+      : authority === "slha" ? "Payment standard (SLHA " + standard.year + ")"
       : "HUD FY2027 SAFMR benchmark (not a payment standard)";
 
     if (ua === null) {
       say("<strong>" + psLabel + " for " + zip + ": " + money(ps) + " a month.</strong> " +
         (authority === "necac" ? necacGapSentence(DATA, beds, buildingType)
+          : authority === "slha" ? slhaGapSentence(beds, uaSchedule.year)
           : "The utility schedule does not print that combination, so no answers are " +
             "figured here — ask your housing authority for the allowance."));
       return;
@@ -1021,6 +1247,10 @@
   form.addEventListener("input", render);
   form.addEventListener("change", render);
   form.addEventListener("submit", function (e) { e.preventDefault(); render(); });
+  el("s8-sources").addEventListener("click", function (e) {
+    var b = e.target.closest ? e.target.closest(".s8-open") : null;
+    if (b) window.open(b.getAttribute("data-url"), "_blank", "noopener");
+  });
   el("s8-print").addEventListener("click", function () { stampPrintDate(); window.print(); });
   window.addEventListener("beforeprint", stampPrintDate);
   el("s8-copy-link").addEventListener("click", function () {
@@ -1049,6 +1279,10 @@
       : DATA.NECAC_PAYMENT_STANDARDS_BY_ZIP[incoming.zip] ? "necac" : "hudSafmr";
   }
   if (incoming.authority !== undefined) el("s8-authority").value = incoming.authority;
+  // The SLHA option carries the year its tables are on today.
+  [].forEach.call(el("s8-authority").options, function (o) {
+    if (o.value === "slha") o.textContent = "SLHA — St. Louis city (" + slhaYear() + ")";
+  });
   applyAuthorityUi(el("s8-authority").value);
   // Old NECAC links carry water=county (or city): NECAC prints one water
   // row, so both land on its single tenant option. The reverse for a
@@ -1078,6 +1312,10 @@
    ["airConditioning", "s8-air-conditioning"]].forEach(function (p) {
     if (incoming[p[0]] !== undefined) el(p[1]).checked = incoming[p[0]];
   });
+  if (incoming.trashArea) el("s8-trash-area").value = incoming.trashArea;
+  else if (el("s8-authority").value === "slha" && incoming.trash) {
+    el("s8-trash-area").value = "city";
+  }
   fillZipList(el("s8-authority").value);
   render();
 })();
