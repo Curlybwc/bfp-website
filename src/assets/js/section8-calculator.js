@@ -507,6 +507,72 @@
   var note = document.getElementById("s8-note");
 
   function el(id) { return document.getElementById(id); }
+  function selectedText(id) {
+    var e = el(id); return e.options[e.selectedIndex].textContent.trim();
+  }
+  function utilitiesPaidList() {
+    var list = [];
+    var fuel = { naturalGas: "natural gas", electric: "electric" };
+    [["s8-heating", "Heat"], ["s8-cooking", "Cooking"],
+     ["s8-water-heating", "Water heater"]].forEach(function (pair) {
+      var v = el(pair[0]).value;
+      if (fuel[v]) list.push(pair[1] + " (" + fuel[v] + ")");
+    });
+    if (el("s8-water").value !== "owner") {
+      list.push("Water (" + el("s8-water").value + ")");
+    }
+    [["s8-other-electric", "Other electric (lights, outlets)"],
+     ["s8-sewer", "Sewer"], ["s8-trash", "Trash"],
+     ["s8-range", "Stove provided by tenant"],
+     ["s8-refrigerator", "Refrigerator provided by tenant"]].forEach(function (pair) {
+      if (el(pair[0]).checked) list.push(pair[1]);
+    });
+    return list.length ? list.join(", ") : "None checked — everything included in the rent";
+  }
+  // The paper page (Jen, 2026-12-10): one clean sheet a tenant can take to a
+  // caseworker. Rebuilt from the same render pieces on every valid render,
+  // and cleared at the top of every render so paper can never carry stale
+  // numbers. The technical fold stays on screen; the sheet carries the
+  // answers, the inputs, and the same source footnotes as the page.
+  function buildPrintSheet(x) {
+    var hasRent = x.rentEntered > 0;
+    var inputs = [
+      ["Housing authority choice", selectedText("s8-authority")],
+      ["ZIP code of the home", x.zip],
+      ["Bedrooms in the home / on the voucher",
+        selectedText("s8-property-beds") + " / " + selectedText("s8-voucher-beds") +
+        " (figured as " + (x.beds === 0 ? "studio" : x.beds + " bedroom") + ")"],
+      ["Kind of home", selectedText("s8-building-type")],
+      ["Monthly rent", hasRent ? money(x.rent) : "Not entered"],
+      ["Adjusted monthly income", x.hasIncome ? money(x.income) : "Not entered"],
+      ["Utilities the tenant pays for", utilitiesPaidList()],
+      ["Utility credit for those utilities", money(x.ua) + " a month"],
+      [x.psLabel, money(x.ps) + (x.estimated ? " (estimated)" : "")]
+    ];
+    el("s8-print-sheet").innerHTML =
+      '<p class="s8-print-brand">Bahr Family Properties</p>' +
+      "<h1>Section 8 Rent Calculator — your numbers</h1>" +
+      '<p class="s8-print-date">Printed <span id="s8-print-date"></span> from ' +
+      "bahrfamilyproperties.com/section-8-calculator/</p>" +
+      s8ModeTag(x) +
+      (!hasRent ? s8RentPromptHtml() : x.hasIncome ? s8BigAnswersHtml(x) : "") +
+      s8MaxRentHtml(x) + (hasRent ? s8CappedNoteHtml(x) : "") +
+      "<h2>What you entered</h2>" +
+      inputs.map(function (r) { return row(r[0], r[1]); }).join("") +
+      '<p class="s8-print-disclaimer"><strong>This is an estimate. Your housing ' +
+      "authority makes the final decision</strong> — your exact part, the utility " +
+      "credit, and whether the rent is approved. They also check that the rent is in " +
+      "line with similar homes nearby. Nothing here promises approval or a specific " +
+      "payment. Income here is adjusted monthly income if you knew it; the authority " +
+      "figures income with its own deductions and may apply a minimum rent.</p>" +
+      '<div class="s8-print-sources">' + el("s8-sources").innerHTML + "</div>";
+    stampPrintDate();
+  }
+  function stampPrintDate() {
+    var d = el("s8-print-date");
+    if (d) d.textContent = new Date().toLocaleDateString("en-US",
+      { year: "numeric", month: "long", day: "numeric" });
+  }
   function num(id) { var v = parseFloat(el(id).value); return isFinite(v) && v > 0 ? v : 0; }
   function say(html) { note.innerHTML = html; note.hidden = !html; }
 
@@ -574,6 +640,8 @@
         : " Nothing is checked yet — check each utility you pay for, including anything billed back to you, and " +
           "this credit will add up here.");
     out.hidden = true;
+    el("s8-print-row").hidden = true;
+    el("s8-print-sheet").innerHTML = "";
 
     if (!zip) { say("Enter the ZIP code of the home to start."); return; }
     if (!/^\d{5}$/.test(zip)) { say("A ZIP code is 5 numbers — for example, 63074."); return; }
@@ -641,13 +709,16 @@
       requestedRentToOwner: rent, tenantMonthlyIncome: income });
 
     say("");
-    out.innerHTML = renderSection8Results({
+    var ctx = {
       authority: authority, zip: zip, beds: beds, ps: ps, psLabel: psLabel,
       estimated: !!standard.estimated, ua: ua, uaSchedule: uaSchedule,
       income: income, hasIncome: incomeRaw !== "", rent: rent,
       rentEntered: rentEntered, c: c
-    });
+    };
+    out.innerHTML = renderSection8Results(ctx);
     out.hidden = false;
+    buildPrintSheet(ctx);
+    el("s8-print-row").hidden = false;
   }
 
   el("s8-authority").addEventListener("change", function () {
@@ -656,6 +727,8 @@
   form.addEventListener("input", render);
   form.addEventListener("change", render);
   form.addEventListener("submit", function (e) { e.preventDefault(); render(); });
+  el("s8-print").addEventListener("click", function () { stampPrintDate(); window.print(); });
+  window.addEventListener("beforeprint", stampPrintDate);
   // Arriving from a listing: ?zip=63074&beds=3&rent=1500. Land on the
   // authority that actually publishes the ZIP; an out-of-range size is not
   // silently priced as a smaller home.
