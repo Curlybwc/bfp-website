@@ -87,6 +87,29 @@
     return MONTHS_SHORT[p.month - 1] + " " + p.day + ", " + p.year;
   }
 
+  // Does this home's own pet_terms fact bar pets outright? The fact
+  // is free text on the Ezzie record ("No pets" on 1428 Ramona,
+  // Jen, 2026-12-10), so casing, spacing, and trailing punctuation
+  // do not matter, and a short reason after a separator still counts
+  // ("No pets, brand-new remodel"). A qualified term ("No pets over
+  // 50 pounds", "Cats only") is not a flat no, and a home with no
+  // pet_terms fact at all is never guessed at: both keep the case by
+  // case words. "No pets" is the one deliberate pets phrase on this
+  // site (Jen, 2026-12-10): a service dog is not a pet, so the
+  // narrow words never claim to bar one.
+  function isNoPets(v) {
+    if (typeof v !== "string") return false;
+    var t = v
+      .trim()
+      .toLowerCase()
+      .replace(/\s+/g, " ")
+      .replace(/[.!]+$/, "");
+    return (
+      /^(no pets?( allowed| please)?|pets? (are )?not (allowed|permitted)|pets?: no|no animals( allowed)?)$/.test(t) ||
+      /^no pets?\s*[-:,(]/.test(t)
+    );
+  }
+
   // A home whose status is not known is never shown as Available.
   function bannerFor(d) {
     if (d.availability === "occupied") return "Rented";
@@ -289,7 +312,7 @@
     ["baths", "Bathrooms", String],
     ["square_feet", "Square feet", function (v) { return Number(v).toLocaleString("en-US"); }],
     ["available_date", "Available to move in", longDate],
-    ["pet_terms", "Pets", String],
+    ["pet_terms", "Animals", String],
     ["utility_responsibility", "Utilities", String],
     ["school_district", "School district", String],
   ];
@@ -700,6 +723,16 @@
           cell.appendChild(el("dd", null, text));
           grid.appendChild(cell);
         });
+        // The rental requirements at the bottom of the page carry
+        // the site-wide case by case animal words by default. A
+        // home whose own record says no pets must not carry them:
+        // the facts at the top and the requirements at the bottom
+        // would contradict each other (1428 Ramona did, until
+        // 2026-12-10). Homes without that fact keep the default.
+        if (isNoPets(fact(d.facts, "pet_terms"))) {
+          var animals = container.querySelector("[data-detail-animals]");
+          if (animals) animals.textContent = "No pets at this home.";
+        }
         if (fact(d.facts, "voucher_acceptance") === true) {
           var vch = container.querySelector("[data-detail-voucher]");
           if (vch) {

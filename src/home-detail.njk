@@ -61,7 +61,10 @@ eleventyComputed: {title: "{{ home.address_label }}", description: "Rental home 
       <li>The deposit is paid in two halves — half at signing, half at move-in</li>
     </ul>
     <h3>Animals</h3>
-    <p>Animals are allowed on a case by case basis, with a $250 animal deposit and $25/month animal rent.</p>
+    {# The case by case words are the default. When this home's own
+       Ezzie record says no pets, listings.js replaces this paragraph
+       at request time, so the page never contradicts its own facts. #}
+    <p data-detail-animals>Animals are allowed on a case by case basis, with a $250 animal deposit and $25/month animal rent.</p>
     <h3>Move-in</h3>
     <ul class="plain-list">
       <li>Utilities in your name</li>
