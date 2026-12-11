@@ -26,6 +26,19 @@
     rowhouseTownhouse: "Rowhouse / Townhouse",
     lowRiseHighRise: "Low-Rise / High-Rise"
   };
+  // NECAC prints five building types of its own — not a remap of County
+  // Housing's four. Rowhouse/townhouse is not a NECAC type.
+  var NECAC_BUILDING_TYPE_LABELS = {
+    singleFamily: "Single Family House",
+    manufacturedHome: "Manufactured Home",
+    semiDetachedDuplex: "Semi-detached (Duplex)",
+    lowriseApartment: "Lowrise Apartment",
+    largerApartments: "Larger Apartments"
+  };
+  var NECAC_UA_PAGE_URL = "https://bahrfamilyproperties.com/assets/docs/" +
+    "necac-st-charles-utility-allowances-oct-2025.pdf";
+  var NECAC_PACKET_URL = "https://www.necac.org/images/pdfs/housing/" +
+    "necac-section-8-briefing-packet.pdf";
 
   function validBeds(beds, max) {
     return Number.isInteger(beds) && beds >= 0 && beds <= max;
@@ -99,6 +112,13 @@
   // printed Efficiency-9BR table — no clamping to a neighboring size.
   function calculateUtilityAllowance(data, bedrooms, selections, buildingType, date) {
     if (!validBeds(bedrooms, 9)) return null;
+    // A NECAC-only fuel (propane, heat pump, wood) or NECAC's single water
+    // row has no County Housing row: null, because no row is never $0.
+    var fuels = [selections.heating, selections.cooking, selections.waterHeating];
+    for (var f = 0; f < fuels.length; f++) {
+      if (["owner", "naturalGas", "electric", undefined].indexOf(fuels[f]) < 0) return null;
+    }
+    if (["owner", "city", "county", undefined].indexOf(selections.water) < 0) return null;
     var rows = getUtilityAllowanceSchedule(data, date, buildingType).rows;
     var i = bedrooms, total = 0;
     if (selections.heating === "naturalGas") total += rows.heatingNaturalGas[i];
@@ -115,6 +135,66 @@
     if (selections.range) total += rows.range[i];
     if (selections.refrigerator) total += rows.refrigerator[i];
     return total;
+  }
+
+  // --- NECAC's own utility allowances -------------------------------------
+  // "ST CHARLES COUNTY HAP OCT 2025", NECAC Section 8 briefing packet
+  // page 98. Five printed types: single family 0-5BR, manufactured /
+  // duplex / lowrise / larger apartments 0-4BR. The Lincoln County table
+  // in the same packet (p.96) is a different county and is never used.
+  function necacMaxPrintedBedrooms(data, buildingType) {
+    var d = data.NECAC_UTILITY_ALLOWANCE_SCHEDULES[buildingType];
+    return d ? d.rows.airConditioning.length - 1 : null;
+  }
+  function getNecacUtilityAllowanceSchedule(data, buildingType) {
+    if (!data.NECAC_UTILITY_ALLOWANCE_SCHEDULES[buildingType]) buildingType = "singleFamily";
+    var d = data.NECAC_UTILITY_ALLOWANCE_SCHEDULES[buildingType];
+    return { isNecac: true, buildingType: buildingType, rows: d.rows,
+      effectiveDate: "OCT 2025", unitTypeAsPrinted: d.unitTypeAsPrinted,
+      printedBedrooms: d.printedBedrooms, sourceUrl: NECAC_UA_PAGE_URL,
+      label: "NECAC St. Charles County utility allowance (Oct 2025) — " +
+        NECAC_BUILDING_TYPE_LABELS[buildingType] };
+  }
+  // Tenant-paid items only, off NECAC's printed rows. Null outside the
+  // printed table (6BR anything; 5BR duplex/apartment/manufactured) and
+  // for a fuel NECAC does not print for that use — never a silent clamp to
+  // a smaller size, never a borrowed figure, never $0 for a missing row.
+  // City and county water both read NECAC's one water row, so old links
+  // carrying water=county keep working.
+  function calculateNecacUtilityAllowance(data, bedrooms, selections, buildingType) {
+    var max = necacMaxPrintedBedrooms(data, buildingType || "singleFamily");
+    if (max === null || !validBeds(bedrooms, max)) return null;
+    var rows = getNecacUtilityAllowanceSchedule(data, buildingType).rows;
+    var i = bedrooms, total = 0, bad = false;
+    function add(map, value) {
+      if (value === "owner" || value === undefined) return;
+      if (!map[value]) { bad = true; return; }
+      total += rows[map[value]][i];
+    }
+    add({ naturalGas: "heatingNaturalGas", electric: "heatingElectric",
+      propane: "heatingPropane", heatPump: "heatingHeatPump",
+      wood: "heatingWood" }, selections.heating);
+    add({ naturalGas: "cookingNaturalGas", electric: "cookingElectric",
+      propane: "cookingPropane" }, selections.cooking);
+    add({ naturalGas: "waterHeatingNaturalGas", electric: "waterHeatingElectric",
+      propane: "waterHeatingPropane" }, selections.waterHeating);
+    add({ tenant: "water", city: "water", county: "water" }, selections.water);
+    if (bad) return null;
+    if (selections.airConditioning) total += rows.airConditioning[i];
+    if (selections.otherElectric) total += rows.otherElectric[i];
+    if (selections.sewer) total += rows.sewer[i];
+    if (selections.trash) total += rows.trash[i];
+    if (selections.range) total += rows.range[i];
+    if (selections.refrigerator) total += rows.refrigerator[i];
+    return total;
+  }
+  function necacGapSentence(data, bedrooms, buildingType) {
+    var max = necacMaxPrintedBedrooms(data, buildingType);
+    return "NECAC does not print a " + bedrooms + "-bedroom utility allowance for " +
+      (NECAC_BUILDING_TYPE_LABELS[buildingType] || "this kind of home") +
+      " — its October 2025 St. Charles County schedule stops at " + max +
+      " bedrooms for that kind of home. Ask NECAC for the allowance for this " +
+      "unit. We won't figure answers off a smaller size or off $0.";
   }
 
   var DEFAULT_UTILITY_SELECTIONS = {
@@ -227,12 +307,8 @@
         "payment standard, and not what any housing authority has agreed to pay.</p>";
     }
     if (x.authority === "necac") {
-      // NECAC's own utility schedule is not loaded yet (Integrity lane is
-      // obtaining the primary). When it lands, swap the schedule the render
-      // passes in and drop this borrowed-schedule sentence — nothing else
-      // in the presentation needs to change.
       return '<p class="s8-mode-tag"><strong>NECAC, St. Charles County.</strong> The utility ' +
-        "credit still borrows County Housing's schedule for now, so it is close, not exact.</p>";
+        "credit is NECAC's own October 2025 schedule for this kind of home.</p>";
     }
     return "";
   }
@@ -461,15 +537,16 @@
       "rent we can't see, so their figure can differ from the one you type here.</p>";
     html += '<p class="s8-status"><strong>Sources.</strong> ' + x.psLabel + ": " + money(ps) +
       (x.estimated ? " (HUD-method estimate)" : "") + ". Utility allowance: " +
-      x.uaSchedule.label + " — County Housing / HUD Form-52667, " +
-      x.uaSchedule.unitTypeAsPrinted + ", effective " + x.uaSchedule.effectiveDate +
-      (x.uaSchedule.sourceUrl
-        ? ' (<a href="' + x.uaSchedule.sourceUrl + '">published schedule</a>)' : "") +
-      ". The schedule switches on its printed effective date." +
-      (x.authority === "necac"
-        ? " NECAC's own utility allowance schedule is not loaded here yet, so the allowance " +
-          "borrows County Housing's — close, not exact. Check it against NECAC's schedule."
-        : "") + "</p>";
+      (x.uaSchedule.isNecac
+        ? x.uaSchedule.label + " — NECAC's own \"ST CHARLES COUNTY HAP OCT 2025\" table, " +
+          x.uaSchedule.unitTypeAsPrinted + " (" + x.uaSchedule.printedBedrooms + ' as printed), ' +
+          '<a href="' + NECAC_UA_PAGE_URL + '">the actual table page (PDF)</a>, unaltered ' +
+          'page 98 of <a href="' + NECAC_PACKET_URL + '">NECAC\'s Section 8 briefing packet</a>.'
+        : x.uaSchedule.label + " — County Housing / HUD Form-52667, " +
+          x.uaSchedule.unitTypeAsPrinted + ", effective " + x.uaSchedule.effectiveDate +
+          (x.uaSchedule.sourceUrl
+            ? ' (<a href="' + x.uaSchedule.sourceUrl + '">published schedule</a>)' : "") +
+          ". The schedule switches on its printed effective date.") + "</p>";
     return html + "</details>";
   }
 
@@ -492,9 +569,14 @@
   var S8_PARAM_MAPS = {
     authority: { county: "county", necac: "necac", hudSafmr: "hud" },
     buildingType: { singleFamily: "house", semiDetachedDuplex: "duplex",
-      rowhouseTownhouse: "townhouse", lowRiseHighRise: "apartment" },
-    fuel: { owner: "included", naturalGas: "gas", electric: "electric" },
-    water: { owner: "included", city: "city", county: "county" }
+      rowhouseTownhouse: "townhouse", lowRiseHighRise: "apartment",
+      manufacturedHome: "manufactured", lowriseApartment: "lowrise",
+      largerApartments: "larger" },
+    fuel: { owner: "included", naturalGas: "gas", electric: "electric",
+      propane: "propane" },
+    heatingFuel: { owner: "included", naturalGas: "gas", electric: "electric",
+      propane: "propane", heatPump: "heatpump", wood: "wood" },
+    water: { owner: "included", city: "city", county: "county", tenant: "tenant" }
   };
   function s8Flip(map) {
     var out = {};
@@ -510,14 +592,14 @@
     ["buildingType", "kind", "buildingType", "singleFamily"],
     ["rent", "rent", null, ""],
     ["income", "income", null, ""],
-    ["heating", "heat", "fuel", "owner"],
+    ["heating", "heat", "heatingFuel", "owner"],
     ["cooking", "cooking", "fuel", "owner"],
     ["waterHeating", "hotwater", "fuel", "owner"],
     ["water", "water", "water", "owner"]
   ];
   var S8_PARAM_CHECKS = [
     ["otherElectric", "electric"], ["sewer", "sewer"], ["trash", "trash"],
-    ["range", "stove"], ["refrigerator", "fridge"]
+    ["range", "stove"], ["refrigerator", "fridge"], ["airConditioning", "ac"]
   ];
   function encodeSection8Params(s) {
     var parts = [];
@@ -573,6 +655,7 @@
   if (typeof module !== "undefined" && module.exports) {
     module.exports = {
       BUILDING_TYPE_LABELS: BUILDING_TYPE_LABELS,
+      NECAC_BUILDING_TYPE_LABELS: NECAC_BUILDING_TYPE_LABELS,
       DEFAULT_UTILITY_SELECTIONS: DEFAULT_UTILITY_SELECTIONS,
       DEFAULT_UTILITY_ASSUMPTIONS: DEFAULT_UTILITY_ASSUMPTIONS,
       INCOME_FLOOR_CAUTION_MONTHLY: INCOME_FLOOR_CAUTION_MONTHLY,
@@ -582,6 +665,10 @@
       resolveSection8Standard: resolveSection8Standard,
       getUtilityAllowanceSchedule: getUtilityAllowanceSchedule,
       calculateUtilityAllowance: calculateUtilityAllowance,
+      necacMaxPrintedBedrooms: necacMaxPrintedBedrooms,
+      getNecacUtilityAllowanceSchedule: getNecacUtilityAllowanceSchedule,
+      calculateNecacUtilityAllowance: calculateNecacUtilityAllowance,
+      necacGapSentence: necacGapSentence,
       getDefaultUtilityAllowances: getDefaultUtilityAllowances,
       calculateSection8: calculateSection8,
       renderSection8Results: renderSection8Results,
@@ -602,14 +689,19 @@
   }
   function utilitiesPaidList() {
     var list = [];
-    var fuel = { naturalGas: "natural gas", electric: "electric" };
+    var fuel = { naturalGas: "natural gas", electric: "electric",
+      propane: "propane", heatPump: "heat pump", wood: "wood" };
     [["s8-heating", "Heat"], ["s8-cooking", "Cooking"],
      ["s8-water-heating", "Water heater"]].forEach(function (pair) {
       var v = el(pair[0]).value;
       if (fuel[v]) list.push(pair[1] + " (" + fuel[v] + ")");
     });
     if (el("s8-water").value !== "owner") {
-      list.push("Water (" + el("s8-water").value + ")");
+      list.push(el("s8-water").value === "tenant"
+        ? "Water" : "Water (" + el("s8-water").value + ")");
+    }
+    if (el("s8-authority").value === "necac" && el("s8-air-conditioning").checked) {
+      list.push("Air conditioning");
     }
     [["s8-other-electric", "Other electric (lights, outlets)"],
      ["s8-sewer", "Sewer"], ["s8-trash", "Trash"],
@@ -637,6 +729,7 @@
       ["Adjusted monthly income", x.hasIncome ? money(x.income) : "Not entered"],
       ["Utilities the tenant pays for", utilitiesPaidList()],
       ["Utility credit for those utilities", money(x.ua) + " a month"],
+      ["Utility credit schedule", x.uaSchedule.label],
       [x.psLabel, money(x.ps) + (x.estimated ? " (estimated)" : "")]
     ];
     el("s8-print-sheet").innerHTML =
@@ -678,7 +771,9 @@
       waterHeating: el("s8-water-heating").value, water: el("s8-water").value,
       otherElectric: el("s8-other-electric").checked,
       sewer: el("s8-sewer").checked, trash: el("s8-trash").checked,
-      range: el("s8-range").checked, refrigerator: el("s8-refrigerator").checked
+      range: el("s8-range").checked, refrigerator: el("s8-refrigerator").checked,
+      airConditioning: el("s8-authority").value === "necac" &&
+        el("s8-air-conditioning").checked
     };
   }
   function shareUrl() {
@@ -695,6 +790,63 @@
     if (url !== location.href) history.replaceState(null, "", url);
   }
 
+  // NECAC mode is NECAC's own form: its five printed kinds of home, its
+  // fuels (propane everywhere, heat pump and wood for heat), one water
+  // row, and an air conditioning checkbox (its own printed row). County
+  // and HUD keep County Housing's four types and city/county water.
+  // Switching resets a NECAC-only fuel to included rather than pricing it
+  // off a row that does not exist; city/county water becomes NECAC's one
+  // tenant option.
+  var uiAuthority = null;
+  function setSelectOptions(id, options, value) {
+    el(id).innerHTML = options.map(function (o) {
+      return '<option value="' + o[0] + '">' + o[1] + "</option>";
+    }).join("");
+    el(id).value = options.some(function (o) { return o[0] === value; })
+      ? value : options[0][0];
+  }
+  function applyAuthorityUi(authority) {
+    if (uiAuthority === authority) return;
+    var necac = authority === "necac";
+    var type = el("s8-building-type").value;
+    if (necac) {
+      type = { rowhouseTownhouse: "singleFamily",
+        lowRiseHighRise: "lowriseApartment" }[type] || type;
+    } else {
+      type = { manufacturedHome: "singleFamily", lowriseApartment: "lowRiseHighRise",
+        largerApartments: "lowRiseHighRise" }[type] || type;
+    }
+    setSelectOptions("s8-building-type", necac ? [
+      ["singleFamily", "Single-family house (through 5 bedrooms)"],
+      ["manufacturedHome", "Manufactured home (through 4 bedrooms)"],
+      ["semiDetachedDuplex", "Duplex / semi-detached (through 4 bedrooms)"],
+      ["lowriseApartment", "Lowrise apartment (through 4 bedrooms)"],
+      ["largerApartments", "Larger apartments (through 4 bedrooms)"]] : [
+      ["singleFamily", "Single-family house"],
+      ["semiDetachedDuplex", "Duplex / semi-detached"],
+      ["rowhouseTownhouse", "Townhouse / rowhouse"],
+      ["lowRiseHighRise", "Apartment building (low-rise / high-rise)"]], type);
+    [["s8-heating", true], ["s8-cooking", false],
+     ["s8-water-heating", false]].forEach(function (pair) {
+      var opts = [["owner", "Included in the rent"],
+        ["naturalGas", "I pay — natural gas"], ["electric", "I pay — electric"]];
+      if (necac) {
+        opts.push(["propane", "I pay — propane"]);
+        if (pair[1]) opts.push(["heatPump", "I pay — heat pump"], ["wood", "I pay — wood"]);
+      }
+      setSelectOptions(pair[0], opts, el(pair[0]).value);
+    });
+    var water = el("s8-water").value;
+    if (necac && (water === "city" || water === "county")) water = "tenant";
+    if (!necac && water === "tenant") water = "county";
+    setSelectOptions("s8-water", necac
+      ? [["owner", "Included in the rent"], ["tenant", "I pay — water"]]
+      : [["owner", "Included in the rent"], ["city", "I pay — city water"],
+         ["county", "I pay — county water"]], water);
+    el("s8-ac-row").hidden = !necac;
+    uiAuthority = authority;
+  }
+
   function zipsFor(authority) {
     return Object.keys(authority === "county" ? DATA.COUNTY_ZIP_TO_AREA
       : authority === "necac" ? DATA.NECAC_PAYMENT_STANDARDS_BY_ZIP
@@ -709,27 +861,34 @@
   }
 
   function render() {
-    syncAddressBar();
     var authority = el("s8-authority").value;
+    applyAuthorityUi(authority);
+    syncAddressBar();
     var buildingType = el("s8-building-type").value;
-    var uaSchedule = getUtilityAllowanceSchedule(DATA, new Date(), buildingType);
+    var uaSchedule = authority === "necac"
+      ? getNecacUtilityAllowanceSchedule(DATA, buildingType)
+      : getUtilityAllowanceSchedule(DATA, new Date(), buildingType);
     el("s8-authority-note").innerHTML =
       authority === "county"
         ? "County Housing's adopted schedule: 20 areas, the 55 ZIP codes it prints. " +
           "Your ZIP's area sets the figure. No effective date is printed on the schedule."
       : authority === "necac"
-        ? "NECAC's standards cover 9 St. Charles County ZIP codes. NECAC's own utility " +
-          "allowance schedule is not loaded here, so the allowance below borrows the " +
-          uaSchedule.label + " — close, not exact. Check it against NECAC's schedule."
+        ? "NECAC's standards cover 9 St. Charles County ZIP codes (effective July 1, " +
+          "2026), and the utility credit below is NECAC's own October 2025 St. Charles " +
+          "County schedule — its five printed kinds of home, its fuels, one water row, " +
+          "and its own air conditioning row."
         : "Raw HUD Small Area Fair Market Rents for 268 ZIP codes. <strong>This is a " +
           "benchmark, not a payment standard</strong> — not what any housing authority " +
           "has promised to pay. The authority that serves the home sets the real " +
           "standard, which can sit above or below this. HUD publishes studio through " +
           "4 bedrooms; 5 and 6 bedrooms are HUD-method estimates.";
-    el("s8-ua-schedule").textContent =
-      "Utility credit schedule — " + uaSchedule.label + ". Source: County Housing / " +
-      "HUD Form-52667, " + uaSchedule.unitTypeAsPrinted + ", effective " +
-      uaSchedule.effectiveDate + ". The schedule switches on its printed effective date.";
+    el("s8-ua-schedule").textContent = uaSchedule.isNecac
+      ? "Utility credit schedule — " + uaSchedule.label + '. Source: NECAC briefing ' +
+        'packet, "ST CHARLES COUNTY HAP OCT 2025" table (packet page 98), ' +
+        uaSchedule.unitTypeAsPrinted + ", printed " + uaSchedule.printedBedrooms + "."
+      : "Utility credit schedule — " + uaSchedule.label + ". Source: County Housing / " +
+        "HUD Form-52667, " + uaSchedule.unitTypeAsPrinted + ", effective " +
+        uaSchedule.effectiveDate + ". The schedule switches on its printed effective date.";
 
     var zip = el("s8-zip").value.trim();
     var beds = Math.min(Number(el("s8-property-beds").value),
@@ -743,14 +902,22 @@
     // A toggle must always move something on screen, even with no ZIP or
     // income yet, and even in states where the rent payment itself is
     // pinned (see the plain-language note with the results).
-    var ua = calculateUtilityAllowance(DATA, beds, {
+    var selections = {
       heating: el("s8-heating").value, cooking: el("s8-cooking").value,
       waterHeating: el("s8-water-heating").value, water: el("s8-water").value,
       otherElectric: el("s8-other-electric").checked, sewer: el("s8-sewer").checked,
       trash: el("s8-trash").checked, range: el("s8-range").checked,
-      refrigerator: el("s8-refrigerator").checked
-    }, buildingType);
-    el("s8-ua-total").innerHTML =
+      refrigerator: el("s8-refrigerator").checked,
+      airConditioning: authority === "necac" && el("s8-air-conditioning").checked
+    };
+    var ua = authority === "necac"
+      ? calculateNecacUtilityAllowance(DATA, beds, selections, buildingType)
+      : calculateUtilityAllowance(DATA, beds, selections, buildingType);
+    el("s8-ua-total").innerHTML = ua === null
+      ? "<strong>No printed utility credit for this size.</strong> " +
+        (authority === "necac" ? necacGapSentence(DATA, beds, buildingType)
+          : "This schedule does not print that combination — ask your housing authority.")
+      :
       "Utility allowance for what you've checked: <strong>" + money(ua) +
       " a month</strong>." +
       (ua > 0
@@ -817,6 +984,13 @@
       : authority === "necac" ? "Payment standard (NECAC, St. Charles County)"
       : "HUD FY2027 SAFMR benchmark (not a payment standard)";
 
+    if (ua === null) {
+      say("<strong>" + psLabel + " for " + zip + ": " + money(ps) + " a month.</strong> " +
+        (authority === "necac" ? necacGapSentence(DATA, beds, buildingType)
+          : "The utility schedule does not print that combination, so no answers are " +
+            "figured here — ask your housing authority for the allowance."));
+      return;
+    }
     var incomeRaw = el("s8-income").value.trim();
     var income = num("s8-income");
     var rentEntered = num("s8-rent");
@@ -874,16 +1048,34 @@
     incoming.authority = DATA.COUNTY_ZIP_TO_AREA[incoming.zip] !== undefined ? "county"
       : DATA.NECAC_PAYMENT_STANDARDS_BY_ZIP[incoming.zip] ? "necac" : "hudSafmr";
   }
-  [["authority", "s8-authority"], ["zip", "s8-zip"],
+  if (incoming.authority !== undefined) el("s8-authority").value = incoming.authority;
+  applyAuthorityUi(el("s8-authority").value);
+  // Old NECAC links carry water=county (or city): NECAC prints one water
+  // row, so both land on its single tenant option. The reverse for a
+  // tenant-water link opened on County Housing.
+  if (el("s8-authority").value === "necac" &&
+      (incoming.water === "county" || incoming.water === "city")) incoming.water = "tenant";
+  if (el("s8-authority").value !== "necac" && incoming.water === "tenant") {
+    incoming.water = "county";
+  }
+  [["zip", "s8-zip"],
    ["propertyBeds", "s8-property-beds"], ["voucherBeds", "s8-voucher-beds"],
    ["buildingType", "s8-building-type"], ["rent", "s8-rent"],
    ["income", "s8-income"], ["heating", "s8-heating"], ["cooking", "s8-cooking"],
    ["waterHeating", "s8-water-heating"], ["water", "s8-water"]].forEach(function (p) {
-    if (incoming[p[0]] !== undefined) el(p[1]).value = incoming[p[0]];
+    if (incoming[p[0]] === undefined) return;
+    var e = el(p[1]);
+    // A kind of home or fuel this authority does not print is dropped to
+    // the visible default, never priced off a row that does not exist.
+    if (e.options && ![].some.call(e.options, function (o) {
+      return o.value === incoming[p[0]];
+    })) return;
+    e.value = incoming[p[0]];
   });
   [["otherElectric", "s8-other-electric"], ["sewer", "s8-sewer"],
    ["trash", "s8-trash"], ["range", "s8-range"],
-   ["refrigerator", "s8-refrigerator"]].forEach(function (p) {
+   ["refrigerator", "s8-refrigerator"],
+   ["airConditioning", "s8-air-conditioning"]].forEach(function (p) {
     if (incoming[p[0]] !== undefined) el(p[1]).checked = incoming[p[0]];
   });
   fillZipList(el("s8-authority").value);

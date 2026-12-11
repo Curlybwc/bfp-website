@@ -98,7 +98,7 @@ test("math: lower-of HAP, actual share, 40% lease-up cap only", () => {
 });
 test("canonical checksum is stamped in the data", () => {
   assert.equal(D.CANONICAL_SHA256,
-    "e2ff2101637c1c7a0c8924559acf5210d088f8f528ceefebe952cf28bd5ba36b");
+    "e3acb15b1fe29f42e8c0edf37c37cc3c61e248ab6954f700dd12cf8d662e3644");
 });
 test("presentation: three plain answers, max rent visible, math folded shut", () => {
   const sched = m.getUtilityAllowanceSchedule(D, new Date(2026, 11, 10), "singleFamily");
@@ -116,13 +116,16 @@ test("presentation: three plain answers, max rent visible, math folded shut", ()
   assert.match(a200, /Most at your income when you first move in[\s\S]*?\$2,000/);
   // Ramona capped: payment pinned, share and max rent move, one capped line.
   const ram = (ua) => m.renderSection8Results(ctx({ authority: "necac", zip: "63304",
+    uaSchedule: m.getNecacUtilityAllowanceSchedule(D, "singleFamily"),
     ps: 2587, ua, rent: 2500, income: 2000,
     psLabel: "Payment standard (NECAC, St. Charles County)" }));
   assert.match(ram(371), /\$513<span class="s8-per"> a month in rent/);
   assert.match(ram(260), /\$513<span class="s8-per"> a month in rent/);
   assert.match(ram(371), /already paying its most[\s\S]*?\$884/);
   assert.match(ram(260), /already paying its most[\s\S]*?\$773/);
-  assert.match(ram(371), /borrows County Housing's schedule/);
+  assert.match(ram(371), /NECAC's own October 2025 schedule/);
+  assert.match(ram(371), /ST CHARLES COUNTY HAP OCT 2025/);
+  assert.doesNotMatch(ram(371), /borrow/i);
   // Fold closed by default; jargon only inside it.
   for (const html of [a300, ram(371)]) {
     assert.match(html, /<details class="s8-math"><summary>Show the math<\/summary>/);
@@ -185,4 +188,106 @@ test("share links: readable params round-trip, mangled fields drop", () => {
   assert.deepEqual(plain(m.decodeSection8Params("?zip=63074&beds=2&rent=1500")),
     { zip: "63074", rent: "1500", propertyBeds: "2", voucherBeds: "2" });
   assert.equal(m.decodeSection8Params("?beds=2&voucher=4").voucherBeds, "4");
+});
+
+test("NECAC totals rows reconcile in all 26 printed cells", () => {
+  let cells = 0;
+  for (const [type, sched] of Object.entries(D.NECAC_UTILITY_ALLOWANCE_SCHEDULES)) {
+    const r = sched.rows;
+    for (let i = 0; i < r.airConditioning.length; i++) {
+      cells++;
+      // "All Electric" excludes range and refrigerator, as printed.
+      assert.equal(r.airConditioning[i] + r.cookingElectric[i] + r.heatingElectric[i] +
+        r.otherElectric[i] + r.waterHeatingElectric[i], r.allElectric[i], type + " " + i);
+      assert.equal(r.allElectric[i] + r.water[i] + r.sewer[i] + r.trash[i],
+        r.allElectricWithSewerTrashWater[i], type + " " + i);
+    }
+  }
+  assert.equal(cells, 26);
+  // One all-electric calculator setup lands on the printed total.
+  assert.equal(m.calculateNecacUtilityAllowance(D, 3,
+    { heating: "electric", cooking: "electric", waterHeating: "electric",
+      water: "tenant", airConditioning: true, otherElectric: true,
+      sewer: true, trash: true, range: false, refrigerator: false },
+    "singleFamily"), 342);
+});
+test("NECAC gap rule: no printed row, no figure, no clamp", () => {
+  const sel = m.DEFAULT_UTILITY_SELECTIONS;
+  for (const t of Object.keys(m.NECAC_BUILDING_TYPE_LABELS)) {
+    assert.equal(m.calculateNecacUtilityAllowance(D, 6, sel, t), null, t);
+  }
+  for (const t of ["manufacturedHome", "semiDetachedDuplex", "lowriseApartment",
+                   "largerApartments"]) {
+    assert.equal(m.calculateNecacUtilityAllowance(D, 5, sel, t), null, t);
+    assert.equal(m.necacMaxPrintedBedrooms(D, t), 4);
+  }
+  assert.equal(m.necacMaxPrintedBedrooms(D, "singleFamily"), 5);
+  assert.ok(m.calculateNecacUtilityAllowance(D, 5, sel, "singleFamily") > 0);
+  assert.match(m.necacGapSentence(D, 6, "singleFamily"),
+    /does not print a 6-bedroom.*stops at 5.*Ask NECAC/s);
+  // NECAC-only fuels price off NECAC rows; County Housing has no such row.
+  const propane = { ...sel, heating: "propane", cooking: "propane",
+    waterHeating: "propane", water: "tenant" };
+  assert.equal(m.calculateNecacUtilityAllowance(D, 3, propane, "singleFamily"),
+    55 + 7 + 21 + 71 + 61 + 92 + 19);
+  assert.equal(m.calculateUtilityAllowance(D, 3, propane, "singleFamily",
+    new Date(2026, 11, 10)), null);
+  assert.equal(m.calculateNecacUtilityAllowance(D, 3,
+    { ...sel, heating: "heatPump" }, "singleFamily"), 314 - 43 + 24);
+  assert.equal(m.calculateNecacUtilityAllowance(D, 3,
+    { ...sel, heating: "wood" }, "singleFamily"), 314 - 43 + 41);
+  // One water row: old city/county links read the same printed figure.
+  for (const w of ["tenant", "city", "county"]) {
+    assert.equal(m.calculateNecacUtilityAllowance(D, 3, { ...sel, water: w },
+      "singleFamily"), 314);
+  }
+});
+test("NECAC receipt: default selections, then the verified Ramona house", () => {
+  // Parity item 20, DEFAULT selections (not any real house): UA $314.
+  assert.equal(m.calculateNecacUtilityAllowance(D, 3, m.DEFAULT_UTILITY_SELECTIONS,
+    "singleFamily"), 314);
+  assert.equal(m.calculateNecacUtilityAllowance(D, 3,
+    { ...m.DEFAULT_UTILITY_SELECTIONS, airConditioning: true }, "singleFamily"), 327);
+  const c = m.calculateSection8({ paymentStandard: 2587, utilityAllowance: 314,
+    requestedRentToOwner: 2500, tenantMonthlyIncome: 4000 });
+  assert.equal(c.grossRent, 2814); assert.equal(c.hapPayment, 1387);
+  assert.equal(c.tenantRentPayment, 1113); assert.equal(c.actualTenantShare, 1427);
+  assert.equal(c.status, "fits-above-standard");
+  assert.equal(c.baseRentToOwner, 2273); assert.equal(c.maxRentToOwnerAt40, 2673);
+  // 1428 Ramona as verified 2026-12-10: gas heat/cooking/hot water, central
+  // air on tenant electric, tenant water, sewer and trash included in the
+  // rent, stove and refrigerator provided. 43+6+16+71+61+13 = $210.
+  assert.equal(m.calculateNecacUtilityAllowance(D, 3,
+    { heating: "naturalGas", cooking: "naturalGas", waterHeating: "naturalGas",
+      water: "tenant", airConditioning: true, otherElectric: true,
+      sewer: false, trash: false, range: false, refrigerator: false },
+    "singleFamily"), 210);
+});
+test("share links: NECAC kind, fuels, AC, one water row; old links live", () => {
+  const necac = { authority: "necac", zip: "63304", propertyBeds: "3",
+    voucherBeds: "3", buildingType: "manufacturedHome", rent: "1800",
+    income: "2000", heating: "heatPump", cooking: "propane",
+    waterHeating: "propane", water: "tenant", otherElectric: true,
+    sewer: false, trash: false, range: false, refrigerator: false,
+    airConditioning: true };
+  const q = m.encodeSection8Params(necac);
+  assert.match(q, /kind=manufactured/); assert.match(q, /heat=heatpump/);
+  assert.match(q, /cooking=propane/); assert.match(q, /water=tenant/);
+  assert.match(q, /(^|&)ac=1/);
+  const back = m.decodeSection8Params(q);
+  assert.equal(back.buildingType, "manufacturedHome");
+  assert.equal(back.heating, "heatPump"); assert.equal(back.airConditioning, true);
+  for (const [kind, type] of [["lowrise", "lowriseApartment"],
+                              ["larger", "largerApartments"]]) {
+    assert.equal(m.decodeSection8Params("?kind=" + kind).buildingType, type);
+  }
+  assert.equal(m.decodeSection8Params("?heat=wood").heating, "wood");
+  // The old Ramona listing link, water=county and all, still decodes whole;
+  // the page maps it to NECAC's one water row.
+  assert.deepEqual(plain(m.decodeSection8Params(
+    "?authority=necac&zip=63304&home=3&voucher=3&rent=2500&heat=gas&cooking=gas" +
+    "&hotwater=gas&water=county&electric=1")),
+    { authority: "necac", zip: "63304", propertyBeds: "3", voucherBeds: "3",
+      rent: "2500", heating: "naturalGas", cooking: "naturalGas",
+      waterHeating: "naturalGas", water: "county", otherElectric: true });
 });

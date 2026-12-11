@@ -603,8 +603,8 @@
   // no link, because an unset utility renders as "included in the
   // rent" and a wrong toggle is a wrong number handed to a tenant.
   // Sewer/trash a tenant reimburses counts as the tenant paying it
-  // (Jen, 2026-12-10); water is the county row for both (Missouri
-  // American Water, not City of St. Louis water). Income is always
+  // (Jen, 2026-12-10); La Venta water is the county row (Missouri
+  // American Water), NECAC prints one water row for Ramona. Income is always
   // left blank; voucher size starts at the home's bedrooms.
   var CALCULATOR_HOMES = {
     // 1428 Ramona: gas heat/cooking/hot water, central air, landlord
@@ -612,7 +612,9 @@
     // refrigerator provided. NECAC, 63304.
     "1428-ramona": {
       authority: "necac", zip: "63304", heat: "gas", cooking: "gas",
-      hotwater: "gas", water: "county", electric: "1",
+      // NECAC prints one water row (water=tenant) and its own air
+      // conditioning row: central air, tenant-paid electric, so ac=1.
+      hotwater: "gas", water: "tenant", electric: "1", ac: "1",
     },
     // 25 La Venta: gas heat/cooking/hot water, central cooling,
     // everything renter-paid including the $100/mo sewer/trash
@@ -636,7 +638,7 @@
       ["heat", home.heat], ["cooking", home.cooking],
       ["hotwater", home.hotwater], ["water", home.water],
     ];
-    ["electric", "sewer", "trash"].forEach(function (k) {
+    ["electric", "sewer", "trash", "ac"].forEach(function (k) {
       if (home[k]) params.push([k, home[k]]);
     });
     return (
