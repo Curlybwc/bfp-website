@@ -2,11 +2,11 @@
 layout: layouts/base.njk
 title: Section 8 Rent Calculator
 permalink: /section-8-calculator/
-description: See what you would pay with a Housing Choice Voucher — enter the ZIP code, your voucher size, and your monthly income, and we split the rent into your part and the housing authority's part.
+description: See what you would pay with a Housing Choice Voucher — enter the ZIP code, the monthly rent, your voucher size, and your monthly income, and we split the rent into your part and the housing authority's part.
 ---
 <div class="wrap page">
   <h1>Section 8 Rent Calculator</h1>
-  <p class="lede">What would you actually pay? Enter the ZIP code, your voucher size, and your monthly income. We'll split the rent into your part and the housing authority's part.</p>
+  <p class="lede">What would you actually pay? Enter the ZIP code, the monthly rent, your voucher size, and your monthly income. We'll split the rent into your part and the housing authority's part.</p>
   <p class="s8-privacy">This runs entirely in your browser. Your income is not sent to us, saved, or stored anywhere.</p>
 
   <form id="s8-form" class="s8-form" novalidate>
@@ -45,11 +45,11 @@ description: See what you would pay with a Housing Choice Voucher — enter the 
           <option value="8">8 bedrooms</option><option value="9">9 bedrooms</option>
         </select>
       </label>
-      <label>Monthly rent <span class="s8-optional">(optional)</span>
-        <input id="s8-rent" type="number" min="0" inputmode="decimal" placeholder="$">
+      <label>Monthly rent <span class="s8-required">(required)</span>
+        <input id="s8-rent" type="number" min="0" inputmode="decimal" placeholder="$" required>
       </label>
     </div>
-    <p class="s8-hint">Use your adjusted monthly income — the figure after your housing authority's deductions — if you know it. Plain monthly income from pay stubs is not adjusted income and gives only a rough estimate: the authority deducts allowances for dependents, elderly or disabled household members, and some medical and childcare costs before figuring your share, and may apply a minimum rent. Leave the rent blank and we'll show the most rent the standard carries at the 30% basis. The smaller of the home and the voucher sets the size — here, <strong id="s8-effective">3 bedroom</strong><span id="s8-area"></span>.</p>
+    <p class="s8-hint">Use your adjusted monthly income — the figure after your housing authority's deductions — if you know it. Plain monthly income from pay stubs is not adjusted income and gives only a rough estimate: the authority deducts allowances for dependents, elderly or disabled household members, and some medical and childcare costs before figuring your share, and may apply a minimum rent. Monthly rent is required — use the rent in the home's listing. We won't guess one for you. The smaller of the home and the voucher sets the size — here, <strong id="s8-effective">3 bedroom</strong><span id="s8-area"></span>.</p>
 
     <fieldset class="s8-utilities">
       <legend>Utilities you pay for</legend>

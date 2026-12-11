@@ -654,7 +654,7 @@ button.card-photo-link {
 }
 .s8-grid { display: grid; gap: 1rem; }
 @media (min-width: 36rem) { .s8-grid { grid-template-columns: repeat(2, 1fr); } }
-.s8-optional { color: var(--ink-soft); font-weight: 600; }
+.s8-required { color: var(--teal-dark); font-weight: 800; }
 .s8-hint { margin: 0; color: var(--ink-soft); font-size: 0.98rem; }
 .s8-utilities {
   border: 1px solid var(--line); border-radius: var(--radius);
@@ -685,6 +685,7 @@ button.card-photo-link {
 .s8-maxrent-line { display: flex; justify-content: space-between; gap: 1rem; align-items: baseline; padding-block: 0.45rem; font-weight: 700; }
 .s8-maxrent-line strong { color: var(--teal-dark); font-size: 1.45rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .s8-maxrent-hint { margin: 0.3rem 0 0; color: var(--ink-soft); }
+.s8-rent-prompt { margin: 0; padding: 0.95rem 1rem; border-radius: 8px; background: var(--teal-soft); font-size: 1.05rem; }
 .s8-capped { margin: 1rem 0 0; padding: 0.85rem 1rem; border-radius: 8px; background: var(--ivory-deep); }
 .s8-math { margin-top: 1.25rem; border-top: 1px solid var(--line); padding-top: 0.8rem; }
 .s8-math summary { cursor: pointer; font-weight: 800; color: var(--teal-dark); padding-block: 0.3rem; }

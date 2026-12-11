@@ -135,8 +135,21 @@ test("presentation: three plain answers, max rent visible, math folded shut", ()
   const hud = m.renderSection8Results(ctx({ authority: "hudSafmr", ps: 2000, ua: 300,
     rent: 1500, income: 2000, psLabel: "HUD FY2027 SAFMR benchmark (not a payment standard)" }));
   assert.match(hud, /HUD benchmark only[\s\S]*?not a payment standard/);
-  const noInc = m.renderSection8Results({ ...ctx({ ps: 2587, ua: 371, rent: 2216, income: 0 }),
-    hasIncome: false, rentEntered: 0 });
+  const noInc = m.renderSection8Results({ ...ctx({ ps: 2587, ua: 371, rent: 2500, income: 0 }),
+    hasIncome: false });
   assert.match(noInc, /Most rent this voucher can usually cover here[\s\S]*?\$2,216/);
-  assert.doesNotMatch(noInc, /s8-answers/);
+  assert.match(noInc, /Add your monthly income above/);
+  assert.doesNotMatch(noInc, /s8-answers|s8-rent-prompt/);
+  // Rent required (Jen 2026-12-10): blank rent never becomes the maximum
+  // rent. No big answers, no rent split in the fold, plain prompt instead;
+  // the most-rent lines still show because they need no rent.
+  const noRent = m.renderSection8Results(ctx({ ps: 1530, ua: 111, rent: 0, income: 2000 }));
+  assert.match(noRent, /Enter the monthly rent above and we'll figure your part\./);
+  assert.match(noRent, /Most rent this voucher can usually cover here[\s\S]*?\$1,419/);
+  assert.match(noRent, /Most at your income when you first move in[\s\S]*?\$1,619/);
+  assert.doesNotMatch(noRent, /s8-answers|You pay|Does this rent work|Gross rent|Your rent payment|renting at/);
+  const noRentNoInc = m.renderSection8Results({ ...ctx({ ps: 1530, ua: 111, rent: 0, income: 0 }),
+    hasIncome: false });
+  assert.match(noRentNoInc, /Enter the monthly rent above/);
+  assert.doesNotMatch(noRentNoInc, /s8-answers|split the rent/);
 });

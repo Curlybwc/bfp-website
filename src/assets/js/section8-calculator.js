@@ -249,17 +249,27 @@
         ? '<div class="s8-maxrent-line"><span>Most at your income when you first move in</span>' +
           '<strong>' + money(c.maxRentToOwnerAt40) + '<span class="s8-per"> a month</span></strong></div>'
         : '<p class="s8-maxrent-hint">Add your monthly income above and we\'ll also show ' +
-          "the most at your income when you first move in, and split the rent into your " +
-          "part and the housing authority's part.</p>") +
+          "the most at your income when you first move in" +
+          (x.rentEntered > 0
+            ? ", and split the rent into your part and the housing authority's part."
+            : ".") + "</p>") +
       "</div>";
+  }
+
+  // Rent is required (Jen, 2026-12-10): the page never invents one. Without
+  // a rent typed, no rent split is figured or shown — only the utility
+  // credit above and the most-rent lines below, which need no rent.
+  function s8RentPromptHtml() {
+    return '<p class="s8-rent-prompt"><strong>Enter the monthly rent above and ' +
+      "we'll figure your part.</strong> We won't guess a rent for you — use the " +
+      "rent in the home's listing. The lines below can help you know what rent " +
+      "to try.</p>";
   }
 
   function s8BigAnswersHtml(x) {
     var c = x.c;
     var pct = c.actualTenantSharePct === null ? null : c.actualTenantSharePct.toFixed(1) + "%";
-    var homeLine = x.rentEntered > 0
-      ? "On a " + money(x.rent) + " home."
-      : "On a home renting at " + money(x.rent) + ", the most usually covered here.";
+    var homeLine = "On a " + money(x.rent) + " home.";
     var youPay = c.tenantRentPayment < 0
       ? '<p class="s8-big-label">You pay</p><p class="s8-big-num">' +
         money(Math.abs(c.tenantRentPayment)) + '<span class="s8-per"> back to you</span></p>' +
@@ -331,12 +341,17 @@
         "standard any housing authority has adopted. It is not what you'll be paid. " +
         "Check the real standard with the authority that issued your voucher.</p>";
     }
-    if (!x.hasIncome) {
+    if (!x.hasIncome || !(x.rentEntered > 0)) {
+      // No rent typed (or no income): standards and caps only, never a
+      // rent split figured on a rent nobody entered.
       html += row(x.psLabel, money(ps) + (x.estimated ? " (estimated)" : ""), true);
       html += row("Utility allowance — credit for utilities you pay for", money(ua));
       html += row(x.authority === "hudSafmr"
         ? "Highest rent the benchmark carries at the 30% basis"
         : "Highest rent the standard carries at the 30% basis", money(c.baseRentToOwner));
+      if (x.hasIncome) {
+        html += row("Highest rent at the 40% lease-up cap", money(c.maxRentToOwnerAt40));
+      }
     } else {
       if (income === 0) {
         html += '<p class="s8-status">With no income entered, the housing authority ' +
@@ -461,9 +476,10 @@
   // One entry point for the results panel, so the DOM wiring and the tests
   // render exactly the same strings.
   function renderSection8Results(x) {
+    var hasRent = x.rentEntered > 0;
     return s8ModeTag(x) +
-      (x.hasIncome ? s8BigAnswersHtml(x) : "") +
-      s8MaxRentHtml(x) + s8CappedNoteHtml(x) + s8MathFoldHtml(x);
+      (!hasRent ? s8RentPromptHtml() : x.hasIncome ? s8BigAnswersHtml(x) : "") +
+      s8MaxRentHtml(x) + (hasRent ? s8CappedNoteHtml(x) : "") + s8MathFoldHtml(x);
   }
 
   if (typeof module !== "undefined" && module.exports) {
@@ -616,9 +632,11 @@
     var incomeRaw = el("s8-income").value.trim();
     var income = num("s8-income");
     var rentEntered = num("s8-rent");
-    // No rent typed: show the home at the highest rent the standard carries
-    // at the 30% basis (standard minus utility allowance), and say so.
-    var rent = rentEntered > 0 ? rentEntered : Math.max(0, ps - ua);
+    // Rent is required: blank, zero, or invalid stays 0 and is never
+    // replaced with a guessed or maximum rent. When it is 0, the render
+    // reads only the rent-independent caps (most rent usually covered, most
+    // at this income) from the math — no rent split is shown anywhere.
+    var rent = rentEntered;
     var c = calculateSection8({ paymentStandard: ps, utilityAllowance: ua,
       requestedRentToOwner: rent, tenantMonthlyIncome: income });
 
