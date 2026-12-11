@@ -671,8 +671,24 @@ button.card-photo-link {
   max-width: 46rem; border: 2px solid var(--teal); border-radius: var(--radius);
   background: #fffdf6; padding: 1.2rem 1.25rem; margin-block: 1.25rem;
 }
-.s8-headline { font-size: 1.25rem; margin: 0 0 1rem; }
-.s8-headline strong { color: var(--teal-dark); font-size: 1.6rem; }
+.s8-mode-tag { margin: 0 0 1rem; padding: 0.7rem 0.9rem; border-radius: 8px; background: #f7e8d2; }
+.s8-answers { display: grid; gap: 0.8rem; }
+@media (min-width: 44rem) { .s8-answers { grid-template-columns: repeat(3, 1fr); } }
+.s8-answer { border: 1px solid var(--line); border-radius: var(--radius); background: #fff; padding: 1rem 1.1rem; }
+.s8-big-label { margin: 0; font-weight: 800; color: var(--ink-soft); text-transform: uppercase; letter-spacing: 0.04em; font-size: 0.85rem; }
+.s8-big-num { margin: 0.15rem 0 0.35rem; font-family: "Fraunces", Georgia, serif; font-weight: 700; color: var(--teal-dark); font-size: 2.4rem; line-height: 1.05; font-variant-numeric: tabular-nums; }
+.s8-big-num .s8-per, .s8-maxrent .s8-per { font-family: "Nunito", system-ui, sans-serif; font-size: 0.95rem; font-weight: 700; color: var(--ink-soft); }
+.s8-big-sub { margin: 0; color: var(--ink-soft); }
+.s8-works-yes { background: var(--teal-soft); }
+.s8-works-maybe, .s8-works-no { background: #f7e8d2; }
+.s8-maxrent { margin-top: 1rem; border-top: 2px solid var(--teal); padding-top: 0.6rem; }
+.s8-maxrent-line { display: flex; justify-content: space-between; gap: 1rem; align-items: baseline; padding-block: 0.45rem; font-weight: 700; }
+.s8-maxrent-line strong { color: var(--teal-dark); font-size: 1.45rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.s8-maxrent-hint { margin: 0.3rem 0 0; color: var(--ink-soft); }
+.s8-capped { margin: 1rem 0 0; padding: 0.85rem 1rem; border-radius: 8px; background: var(--ivory-deep); }
+.s8-math { margin-top: 1.25rem; border-top: 1px solid var(--line); padding-top: 0.8rem; }
+.s8-math summary { cursor: pointer; font-weight: 800; color: var(--teal-dark); padding-block: 0.3rem; }
+.s8-math .s8-status:first-of-type { margin-top: 0.6rem; }
 .s8-row {
   display: flex; justify-content: space-between; gap: 1rem; align-items: baseline;
   padding-block: 0.5rem; border-top: 1px solid var(--line); color: var(--ink-soft);

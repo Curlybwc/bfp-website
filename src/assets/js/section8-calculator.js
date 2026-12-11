@@ -206,6 +206,266 @@
     };
   }
 
+  // --- Presentation only ---------------------------------------------------
+  // Everything below formats calculateSection8's output; it computes no
+  // Section 8 amount of its own. Jen's ruling 2026-12-10: three big plain
+  // answers and the most-rent lines first, everything technical behind a
+  // closed "Show the math" fold. Jargon (HAP, TTP, SAFMR, gross rent,
+  // payment standard) lives in the fold, not in the big answers.
+  function money(v) {
+    return new Intl.NumberFormat("en-US", { style: "currency", currency: "USD",
+      minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(v);
+  }
+  function row(label, value, strong) {
+    return '<div class="s8-row' + (strong ? " s8-row-strong" : "") + '"><span>' + label +
+      "</span><span class=\"s8-amount\">" + value + "</span></div>";
+  }
+
+  function s8ModeTag(x) {
+    if (x.authority === "hudSafmr") {
+      return '<p class="s8-mode-tag"><strong>HUD benchmark only</strong> — this is not a ' +
+        "payment standard, and not what any housing authority has agreed to pay.</p>";
+    }
+    if (x.authority === "necac") {
+      // NECAC's own utility schedule is not loaded yet (Integrity lane is
+      // obtaining the primary). When it lands, swap the schedule the render
+      // passes in and drop this borrowed-schedule sentence — nothing else
+      // in the presentation needs to change.
+      return '<p class="s8-mode-tag"><strong>NECAC, St. Charles County.</strong> The utility ' +
+        "credit still borrows County Housing's schedule for now, so it is close, not exact.</p>";
+    }
+    return "";
+  }
+
+  function s8MaxRentHtml(x) {
+    var c = x.c;
+    var usual = x.authority === "hudSafmr"
+      ? "Most rent this HUD benchmark would usually cover here"
+      : "Most rent this voucher can usually cover here";
+    return '<div class="s8-maxrent">' +
+      '<div class="s8-maxrent-line"><span>' + usual + "</span>" +
+      '<strong>' + money(c.baseRentToOwner) + '<span class="s8-per"> a month</span></strong></div>' +
+      (x.hasIncome
+        ? '<div class="s8-maxrent-line"><span>Most at your income when you first move in</span>' +
+          '<strong>' + money(c.maxRentToOwnerAt40) + '<span class="s8-per"> a month</span></strong></div>'
+        : '<p class="s8-maxrent-hint">Add your monthly income above and we\'ll also show ' +
+          "the most at your income when you first move in, and split the rent into your " +
+          "part and the housing authority's part.</p>") +
+      "</div>";
+  }
+
+  function s8BigAnswersHtml(x) {
+    var c = x.c;
+    var pct = c.actualTenantSharePct === null ? null : c.actualTenantSharePct.toFixed(1) + "%";
+    var homeLine = x.rentEntered > 0
+      ? "On a " + money(x.rent) + " home."
+      : "On a home renting at " + money(x.rent) + ", the most usually covered here.";
+    var youPay = c.tenantRentPayment < 0
+      ? '<p class="s8-big-label">You pay</p><p class="s8-big-num">' +
+        money(Math.abs(c.tenantRentPayment)) + '<span class="s8-per"> back to you</span></p>' +
+        '<p class="s8-big-sub">The housing authority covers the whole rent, and about this ' +
+        "much a month comes back toward your utilities. " + homeLine + "</p>"
+      : '<p class="s8-big-label">You pay</p><p class="s8-big-num">' +
+        money(c.tenantRentPayment) + '<span class="s8-per"> a month in rent</span></p>' +
+        '<p class="s8-big-sub">' +
+        (x.ua > 0
+          ? "Plus the utilities you pay for (about " + money(x.ua) + " a month). "
+          : "No utilities are checked above. ") + homeLine + "</p>";
+    var theyPay = '<p class="s8-big-label">' +
+      (x.authority === "hudSafmr" ? "Authority part, on HUD numbers" : "Housing authority pays") +
+      '</p><p class="s8-big-num">' + money(c.hapPayment) +
+      '<span class="s8-per"> a month</span></p>' +
+      '<p class="s8-big-sub">Paid for you, straight toward the rent.</p>';
+    var works, worksClass;
+    if (x.income === 0 && c.coversAt30) {
+      worksClass = "s8-works-yes";
+      works = '<p class="s8-big-num">Yes</p><p class="s8-big-sub">On these numbers — in ' +
+        "real life most households have a minimum rent, so ask your caseworker for that " +
+        "number.</p>";
+    } else if (c.status === "fits-at-30") {
+      worksClass = "s8-works-yes";
+      works = '<p class="s8-big-num">Yes</p><p class="s8-big-sub">Your rent and utilities ' +
+        "together come to about " + pct + " of your income.</p>";
+    } else if (c.status === "fits-above-standard") {
+      worksClass = "s8-works-maybe";
+      works = '<p class="s8-big-num">Yes, but</p><p class="s8-big-sub">You would pay more ' +
+        "than 30% of your income — about " + pct + " for rent and utilities together.</p>";
+    } else {
+      worksClass = "s8-works-no";
+      works = '<p class="s8-big-num">No</p><p class="s8-big-sub">At your income, the most ' +
+        "rent that can be approved when you first move in is " + money(c.maxRentToOwnerAt40) +
+        " a month.</p>";
+    }
+    return '<div class="s8-answers">' +
+      '<div class="s8-answer">' + youPay + "</div>" +
+      '<div class="s8-answer">' + theyPay + "</div>" +
+      '<div class="s8-answer ' + worksClass + '"><p class="s8-big-label">Does this rent ' +
+      "work?</p>" + works + "</div></div>";
+  }
+
+  function s8CappedNoteHtml(x) {
+    var c = x.c;
+    if (!x.hasIncome) return "";
+    if (c.hapPayment === 0) {
+      return '<p class="s8-capped">Checking or unchecking utilities won\'t change your ' +
+        "rent payment here, because at this income the housing authority's part figures " +
+        "to $0 — but your utility credit above and the most rent allowed do move.</p>";
+    }
+    if (!c.coversAt30) {
+      return '<p class="s8-capped">Your rent payment won\'t move when you check or ' +
+        "uncheck utilities, because the housing authority is already paying its most — " +
+        "but your total share (" + money(c.actualTenantShare) + " for rent and utilities) " +
+        "and the most rent allowed above do move.</p>";
+    }
+    return "";
+  }
+
+  function s8MathFoldHtml(x) {
+    var c = x.c, ps = x.ps, ua = x.ua, income = x.income, rent = x.rent;
+    var shareText = c.actualTenantSharePct === null
+      ? "—" : c.actualTenantSharePct.toFixed(1) + "%";
+    var html = '<details class="s8-math"><summary>Show the math</summary>';
+    if (x.authority === "hudSafmr") {
+      html += '<p class="s8-status s8-warn"><strong>Benchmark only.</strong> Everything ' +
+        "here is figured from HUD's raw FY2027 SAFMR for " + x.zip + ", not from a payment " +
+        "standard any housing authority has adopted. It is not what you'll be paid. " +
+        "Check the real standard with the authority that issued your voucher.</p>";
+    }
+    if (!x.hasIncome) {
+      html += row(x.psLabel, money(ps) + (x.estimated ? " (estimated)" : ""), true);
+      html += row("Utility allowance — credit for utilities you pay for", money(ua));
+      html += row(x.authority === "hudSafmr"
+        ? "Highest rent the benchmark carries at the 30% basis"
+        : "Highest rent the standard carries at the 30% basis", money(c.baseRentToOwner));
+    } else {
+      if (income === 0) {
+        html += '<p class="s8-status">With no income entered, the housing authority ' +
+          "portion is capped at the " + (x.authority === "hudSafmr" ? "benchmark" : "payment standard") +
+          ". In real life most households have a minimum rent — your caseworker has " +
+          "that number.</p>";
+      } else if (c.status === "fits-at-30") {
+        html += '<p class="s8-status s8-good"><strong>Rent fits inside the ' +
+          (x.authority === "hudSafmr" ? "benchmark" : "payment standard") + ".</strong> Gross rent " +
+          money(c.grossRent) + " is at or below the " + money(ps) + " figure, so your share " +
+          "stays at the 30% basis (" + money(c.actualTenantShare) + ", " + shareText +
+          " of income).</p>";
+      } else if (c.status === "fits-above-standard") {
+        html += '<p class="s8-status s8-warn"><strong>Rent fits — your share is ' + shareText +
+          " of income.</strong> Gross rent " + money(c.grossRent) + " is " +
+          money(c.grossRent - ps) + " over the " +
+          (x.authority === "hudSafmr" ? "benchmark" : "standard") +
+          ". You cover that excess on top of the 30% basis: " + money(c.actualTenantShare) +
+          " a month, " + shareText + " of income — inside the 40% cap that applies at " +
+          "initial lease-up. The authority's part does not rise above " +
+          money(c.maximumSubsidy) + ".</p>";
+      } else {
+        html += '<p class="s8-status s8-bad"><strong>Rent exceeds the 40% initial lease-up ' +
+          "cap (your share would be " + shareText + ").</strong> At this income your share " +
+          "would be " + money(c.actualTenantShare) + ". At initial lease-up the share cannot " +
+          "pass 40% of adjusted income when gross rent exceeds the standard, so this rent " +
+          "needs income of at least " + money(c.minimumIncomeNeeded) + " a month, or a lower " +
+          "rent. The most rent at the cap here is " + money(c.maxRentToOwnerAt40) + ".</p>";
+      }
+      if (c.hapPayment === 0) {
+        html += '<p class="s8-status"><strong>Why checking more utilities won\'t change ' +
+          "the rent payment from here:</strong> at this income the housing authority's part " +
+          "figures to $0, so the whole rent is yours either way. The utilities you check " +
+          "still add up in the allowance above and in your total share below.</p>";
+      } else if (c.coversAt30) {
+        html += '<p class="s8-status">Utilities you check above <strong>lower your rent ' +
+          "payment dollar for dollar</strong> — the housing authority picks up the " +
+          "difference. Your total for rent and utilities together stays at the 30% basis, " +
+          "which is why that total doesn't move.</p>";
+      } else {
+        html += '<p class="s8-status"><strong>Why checking more utilities won\'t change ' +
+          "the rent payment from here:</strong> rent and utilities together are already over " +
+          "the " + (x.authority === "hudSafmr" ? "benchmark" : "payment standard") +
+          ", so the housing authority is already paying its most (" + money(c.hapPayment) +
+          "). Checking sewer, trash, or any other utility can't bring more help — it " +
+          "raises your total share below and lowers the rent that can be approved. " +
+          "Uncheck a utility that is included in the rent and you'll see that share come down, even " +
+          "though the rent payment itself stays put.</p>";
+      }
+      html += row(c.tenantRentPayment < 0
+        ? "Utility reimbursement to you" : "Your rent payment (rent − HAP)",
+        money(Math.abs(c.tenantRentPayment)), true);
+      html += row("Housing authority pays (HAP)", money(c.hapPayment), true);
+      html += row("Your actual share, rent payment + utilities",
+        money(c.actualTenantShare) + " · " + shareText + " of income", true);
+      html += row("Rent", money(rent));
+      html += row(x.psLabel, money(ps) + (x.estimated ? " (estimated)" : ""));
+      html += row("Utility allowance — credit for utilities you pay for", money(ua));
+      html += row("Gross rent (rent + utility allowance)", money(c.grossRent));
+      html += row("Total Tenant Payment (TTP) at 30% of income", money(c.ttpAt30));
+      html += row("40% initial lease-up cap — a ceiling, not a payment", money(c.leaseUpCapAt40));
+      html += row(x.authority === "hudSafmr"
+        ? "Highest rent the benchmark carries at the 30% basis"
+        : "Highest rent the standard carries at the 30% basis", money(c.baseRentToOwner));
+      html += row("Highest rent at the 40% lease-up cap", money(c.maxRentToOwnerAt40));
+      if (c.minimumIncomeNeeded > 0) {
+        html += row("Monthly income needed for this rent", money(c.minimumIncomeNeeded));
+        html += row("Income you entered", money(income));
+        html += row(c.incomeDifference >= 0 ? "Above the minimum by" : "Short of the minimum by",
+          money(Math.abs(c.incomeDifference)));
+        if (c.hapAtMinimumIncome !== null) {
+          html += row("HAP at exactly that minimum income", money(c.hapAtMinimumIncome));
+        }
+      }
+      if (x.estimated) {
+        html += '<p class="s8-status">HUD-method estimate: HUD does not publish ' + x.beds +
+          "-bedroom SAFMRs. This is the 4-bedroom figure plus 15% per bedroom past 4 " +
+          "bedrooms. Your authority's own number controls.</p>";
+      }
+      if (c.incomeFloorEligibilityCaution) {
+        html += '<p class="s8-status s8-warn">The income this rent needs (' +
+          money(c.minimumIncomeNeeded) + " a month) is high for a voucher household. " +
+          "Eligibility limits vary by household size — check with your caseworker that a " +
+          "household earning that much can still hold the voucher before counting on " +
+          "this rent.</p>";
+      }
+      html += '<p class="s8-status">The 40% limit applies at initial lease-up, when you ' +
+        "first sign, and only when gross rent is over the standard. It is not re-applied " +
+        "the same way at renewal, so a share can drift past 40% later if rent rises or " +
+        "income falls.</p>";
+    }
+    html += '<p class="s8-status"><strong>Where the numbers come from.</strong> A payment ' +
+      "standard is the most the voucher is built to cover, rent and utilities together — " +
+      "and it depends on where the home is, which is why the same voucher goes further " +
+      "in some neighborhoods than others. County Housing groups its ZIP codes into 20 " +
+      "areas and publishes one standard per area; your ZIP code's area sets your figure. " +
+      "NECAC, which runs the St. Charles County program, publishes its own standards. If " +
+      "a ZIP code is on neither schedule, this page can show HUD's raw Small Area Fair " +
+      "Market Rent as a benchmark — clearly labeled, because a benchmark is not a " +
+      "payment standard and not what you'll be paid.</p>";
+    html += '<p class="s8-status">Your share is normally 30% of your adjusted monthly ' +
+      "income for rent and utilities together. Above the payment standard it rises dollar " +
+      "for dollar — a rent a little over the standard puts you a little over 30%, not " +
+      "automatically at 40%. The 40% limit is a ceiling that applies at initial lease-up, " +
+      "when you first sign, and it is not re-applied the same way at renewal. And the " +
+      "authority calculates income its own way, with deductions and possibly a minimum " +
+      "rent we can't see, so their figure can differ from the one you type here.</p>";
+    html += '<p class="s8-status"><strong>Sources.</strong> ' + x.psLabel + ": " + money(ps) +
+      (x.estimated ? " (HUD-method estimate)" : "") + ". Utility allowance: " +
+      x.uaSchedule.label + " — County Housing / HUD Form-52667, " +
+      x.uaSchedule.unitTypeAsPrinted + ", effective " + x.uaSchedule.effectiveDate +
+      (x.uaSchedule.sourceUrl
+        ? ' (<a href="' + x.uaSchedule.sourceUrl + '">published schedule</a>)' : "") +
+      ". The schedule switches on its printed effective date." +
+      (x.authority === "necac"
+        ? " NECAC's own utility allowance schedule is not loaded here yet, so the allowance " +
+          "borrows County Housing's — close, not exact. Check it against NECAC's schedule."
+        : "") + "</p>";
+    return html + "</details>";
+  }
+
+  // One entry point for the results panel, so the DOM wiring and the tests
+  // render exactly the same strings.
+  function renderSection8Results(x) {
+    return s8ModeTag(x) +
+      (x.hasIncome ? s8BigAnswersHtml(x) : "") +
+      s8MaxRentHtml(x) + s8CappedNoteHtml(x) + s8MathFoldHtml(x);
+  }
+
   if (typeof module !== "undefined" && module.exports) {
     module.exports = {
       BUILDING_TYPE_LABELS: BUILDING_TYPE_LABELS,
@@ -219,7 +479,8 @@
       getUtilityAllowanceSchedule: getUtilityAllowanceSchedule,
       calculateUtilityAllowance: calculateUtilityAllowance,
       getDefaultUtilityAllowances: getDefaultUtilityAllowances,
-      calculateSection8: calculateSection8
+      calculateSection8: calculateSection8,
+      renderSection8Results: renderSection8Results
     };
   }
   if (typeof document === "undefined" || !DATA) return;
@@ -229,18 +490,9 @@
   var out = document.getElementById("s8-results");
   var note = document.getElementById("s8-note");
 
-  function money(v) {
-    return new Intl.NumberFormat("en-US", { style: "currency", currency: "USD",
-      minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(v);
-  }
   function el(id) { return document.getElementById(id); }
   function num(id) { var v = parseFloat(el(id).value); return isFinite(v) && v > 0 ? v : 0; }
-  function row(label, value, strong) {
-    return '<div class="s8-row' + (strong ? " s8-row-strong" : "") + '"><span>' + label +
-      "</span><span class=\"s8-amount\">" + value + "</span></div>";
-  }
   function say(html) { note.innerHTML = html; note.hidden = !html; }
-  function sizeWords(beds) { return beds === 0 ? "studio" : beds + "-bedroom"; }
 
   function zipsFor(authority) {
     return Object.keys(authority === "county" ? DATA.COUNTY_ZIP_TO_AREA
@@ -273,7 +525,7 @@
           "standard, which can sit above or below this. HUD publishes studio through " +
           "4 bedrooms; 5 and 6 bedrooms are HUD-method estimates.";
     el("s8-ua-schedule").textContent =
-      "Utilities you pay yourself — " + uaSchedule.label + ". Source: County Housing / " +
+      "Utility credit schedule — " + uaSchedule.label + ". Source: County Housing / " +
       "HUD Form-52667, " + uaSchedule.unitTypeAsPrinted + ", effective " +
       uaSchedule.effectiveDate + ". The schedule switches on its printed effective date.";
 
@@ -303,7 +555,7 @@
         ? " That's the credit the voucher gives you toward those utilities. It counts " +
           "as part of the rent-and-utilities total, so every dollar checked here is a " +
           "dollar less rent the voucher can cover."
-        : " Nothing is checked yet — check each utility you would pay yourself, and " +
+        : " Nothing is checked yet — check each utility you pay for, including anything billed back to you, and " +
           "this credit will add up here.");
     out.hidden = true;
 
@@ -369,146 +621,14 @@
     var rent = rentEntered > 0 ? rentEntered : Math.max(0, ps - ua);
     var c = calculateSection8({ paymentStandard: ps, utilityAllowance: ua,
       requestedRentToOwner: rent, tenantMonthlyIncome: income });
-    var shareText = c.actualTenantSharePct === null
-      ? "—" : c.actualTenantSharePct.toFixed(1) + "%";
 
-    if (incomeRaw === "") {
-      say((authority === "hudSafmr"
-            ? "HUD's benchmark for a " + sizeWords(beds) + " home in " + zip + " is <strong>" +
-              money(ps) + "</strong> — a benchmark, not a payment standard. "
-            : "The payment standard for a " + sizeWords(beds) + " home in " + zip +
-              (county ? " (County Housing Area " + county.area + ")" : "") +
-              " is <strong>" + money(ps) + "</strong>. ") +
-          (ua > 0
-            ? "With the " + money(ua) + " utility allowance you checked above, that " +
-              "leaves up to <strong>" + money(Math.max(0, ps - ua)) + "</strong> for the " +
-              "rent itself at the 30% basis — check more utilities and the rent it can " +
-              "cover goes down by the same amount. "
-            : "That figure covers rent and utilities together, so utilities you check " +
-              "above will lower the rent it can cover. ") +
-          "Add your monthly income and we'll split it into your part and the housing " +
-          "authority's part.");
-      return;
-    }
     say("");
-
-    var html = "";
-    if (authority === "hudSafmr") {
-      html += '<p class="s8-status s8-warn"><strong>Benchmark only.</strong> Everything ' +
-        "below is figured from HUD's raw FY2027 SAFMR for " + zip + ", not from a payment " +
-        "standard any housing authority has adopted. It is not what you'll be paid. " +
-        "Check the real standard with the authority that issued your voucher.</p>";
-    }
-    html += '<p class="s8-headline">' +
-      (c.tenantRentPayment < 0
-        ? "The housing authority would cover the whole rent and about <strong>" +
-          money(Math.abs(c.tenantRentPayment)) + "</strong> a month would come back " +
-          "toward your utilities"
-        : "You would pay about <strong>" + money(c.tenantRentPayment) +
-          "</strong> a month toward rent") +
-      (rentEntered > 0 ? " on a " + money(rent) + " home"
-        : " on a home renting at " + money(rent) +
-          ", the most the standard carries at the 30% basis here") +
-      (ua > 0 && c.tenantRentPayment >= 0 ? ", plus the utilities you pay yourself" : "") +
-      ".</p>";
-
-    // Rent-fits headline, same three states as Integrity.
-    if (income === 0) {
-      html += '<p class="s8-status">With no income entered, the housing authority ' +
-        "portion is capped at the " + (authority === "hudSafmr" ? "benchmark" : "payment standard") +
-        ". In real life most households have a minimum rent — your caseworker has " +
-        "that number.</p>";
-    } else if (c.status === "fits-at-30") {
-      html += '<p class="s8-status s8-good"><strong>Rent fits inside the ' +
-        (authority === "hudSafmr" ? "benchmark" : "payment standard") + ".</strong> Gross rent " +
-        money(c.grossRent) + " is at or below the " + money(ps) + " figure, so your share " +
-        "stays at the 30% basis (" + money(c.actualTenantShare) + ", " + shareText +
-        " of income).</p>";
-    } else if (c.status === "fits-above-standard") {
-      html += '<p class="s8-status s8-warn"><strong>Rent fits — your share is ' + shareText +
-        " of income.</strong> Gross rent " + money(c.grossRent) + " is " +
-        money(c.grossRent - ps) + " over the " +
-        (authority === "hudSafmr" ? "benchmark" : "standard") +
-        ". You cover that excess on top of the 30% basis: " + money(c.actualTenantShare) +
-        " a month, " + shareText + " of income — inside the 40% cap that applies at " +
-        "initial lease-up. The authority's part does not rise above " +
-        money(c.maximumSubsidy) + ".</p>";
-    } else {
-      html += '<p class="s8-status s8-bad"><strong>Rent exceeds the 40% initial lease-up ' +
-        "cap (your share would be " + shareText + ").</strong> At this income your share " +
-        "would be " + money(c.actualTenantShare) + ". At initial lease-up the share cannot " +
-        "pass 40% of adjusted income when gross rent exceeds the standard, so this rent " +
-        "needs income of at least " + money(c.minimumIncomeNeeded) + " a month, or a lower " +
-        "rent. The most rent at the cap here is " + money(c.maxRentToOwnerAt40) + ".</p>";
-    }
-
-    // Say plainly what the utility checkboxes do in the state on screen.
-    // In two of the three states a headline number is pinned by the rules,
-    // and a toggle that moves nothing visible reads as broken.
-    if (c.hapPayment === 0) {
-      html += '<p class="s8-status"><strong>Why checking more utilities won\'t change ' +
-        "the rent payment from here:</strong> at this income the housing authority's part " +
-        "figures to $0, so the whole rent is yours either way. The utilities you check " +
-        "still add up in the allowance above and in your total share below.</p>";
-    } else if (c.coversAt30) {
-      html += '<p class="s8-status">Utilities you check above <strong>lower your rent ' +
-        "payment dollar for dollar</strong> — the housing authority picks up the " +
-        "difference. Your total for rent and utilities together stays at the 30% basis, " +
-        "which is why that total doesn't move.</p>";
-    } else {
-      html += '<p class="s8-status"><strong>Why checking more utilities won\'t change ' +
-        "the rent payment from here:</strong> rent and utilities together are already over " +
-        "the " + (authority === "hudSafmr" ? "benchmark" : "payment standard") +
-        ", so the housing authority is already paying its most (" + money(c.hapPayment) +
-        "). Checking sewer, trash, or any other utility can't bring more help — it " +
-        "raises your total share below and lowers the rent that can be approved. " +
-        "Uncheck a utility the landlord pays and you'll see that share come down, even " +
-        "though the rent payment itself stays put.</p>";
-    }
-
-    html += row(c.tenantRentPayment < 0
-      ? "Utility reimbursement to you" : "Your rent payment (rent − HAP)",
-      money(Math.abs(c.tenantRentPayment)), true);
-    html += row("Housing authority pays (HAP)", money(c.hapPayment), true);
-    html += row("Your actual share, rent payment + utilities",
-      money(c.actualTenantShare) + " · " + shareText + " of income", true);
-    html += row("Rent", money(rent));
-    html += row(psLabel, money(ps) + (standard.estimated ? " (estimated)" : ""));
-    html += row("Utility allowance — credit for utilities you pay", money(ua));
-    html += row("Gross rent (rent + utility allowance)", money(c.grossRent));
-    html += row("Total Tenant Payment (TTP) at 30% of income", money(c.ttpAt30));
-    html += row("40% initial lease-up cap — a ceiling, not a payment", money(c.leaseUpCapAt40));
-    html += row(authority === "hudSafmr"
-      ? "Highest rent the benchmark carries at the 30% basis"
-      : "Highest rent the standard carries at the 30% basis", money(c.baseRentToOwner));
-    html += row("Highest rent at the 40% lease-up cap", money(c.maxRentToOwnerAt40));
-    if (c.minimumIncomeNeeded > 0) {
-      html += row("Monthly income needed for this rent", money(c.minimumIncomeNeeded));
-      html += row("Income you entered", money(income));
-      html += row(c.incomeDifference >= 0 ? "Above the minimum by" : "Short of the minimum by",
-        money(Math.abs(c.incomeDifference)));
-      if (c.hapAtMinimumIncome !== null) {
-        html += row("HAP at exactly that minimum income", money(c.hapAtMinimumIncome));
-      }
-    }
-
-    if (standard.estimated) {
-      html += '<p class="s8-status">HUD-method estimate: HUD does not publish ' + beds +
-        "-bedroom SAFMRs. This is the 4-bedroom figure plus 15% per bedroom past 4 " +
-        "bedrooms. Your authority's own number controls.</p>";
-    }
-    if (c.incomeFloorEligibilityCaution) {
-      html += '<p class="s8-status s8-warn">The income this rent needs (' +
-        money(c.minimumIncomeNeeded) + " a month) is high for a voucher household. " +
-        "Eligibility limits vary by household size — check with your caseworker that a " +
-        "household earning that much can still hold the voucher before counting on " +
-        "this rent.</p>";
-    }
-    html += '<p class="s8-status">The 40% limit applies at initial lease-up, when you ' +
-      "first sign, and only when gross rent is over the standard. It is not re-applied " +
-      "the same way at renewal, so a share can drift past 40% later if rent rises or " +
-      "income falls.</p>";
-    out.innerHTML = html;
+    out.innerHTML = renderSection8Results({
+      authority: authority, zip: zip, beds: beds, ps: ps, psLabel: psLabel,
+      estimated: !!standard.estimated, ua: ua, uaSchedule: uaSchedule,
+      income: income, hasIncome: incomeRaw !== "", rent: rent,
+      rentEntered: rentEntered, c: c
+    });
     out.hidden = false;
   }
 

@@ -100,3 +100,43 @@ test("canonical checksum is stamped in the data", () => {
   assert.equal(D.CANONICAL_SHA256,
     "e2ff2101637c1c7a0c8924559acf5210d088f8f528ceefebe952cf28bd5ba36b");
 });
+test("presentation: three plain answers, max rent visible, math folded shut", () => {
+  const sched = m.getUtilityAllowanceSchedule(D, new Date(2026, 11, 10), "singleFamily");
+  const ctx = (o) => ({ authority: "county", zip: "63074", beds: 3, estimated: false,
+    uaSchedule: sched, hasIncome: true, rentEntered: o.rent,
+    psLabel: "Payment standard (test)", ...o,
+    c: m.calculateSection8({ paymentStandard: o.ps, utilityAllowance: o.ua,
+      requestedRentToOwner: o.rent, tenantMonthlyIncome: o.income }) });
+  // Jen's inside-the-standard case: PS 2000, rent 1500, income 2000.
+  const a300 = m.renderSection8Results(ctx({ ps: 2000, ua: 300, rent: 1500, income: 2000 }));
+  const a200 = m.renderSection8Results(ctx({ ps: 2000, ua: 200, rent: 1500, income: 2000 }));
+  assert.match(a300, /\$300<span class="s8-per"> a month in rent/);
+  assert.match(a200, /\$400<span class="s8-per"> a month in rent/);
+  assert.match(a300, /Most rent this voucher can usually cover here[\s\S]*?\$1,700/);
+  assert.match(a200, /Most at your income when you first move in[\s\S]*?\$2,000/);
+  // Ramona capped: payment pinned, share and max rent move, one capped line.
+  const ram = (ua) => m.renderSection8Results(ctx({ authority: "necac", zip: "63304",
+    ps: 2587, ua, rent: 2500, income: 2000,
+    psLabel: "Payment standard (NECAC, St. Charles County)" }));
+  assert.match(ram(371), /\$513<span class="s8-per"> a month in rent/);
+  assert.match(ram(260), /\$513<span class="s8-per"> a month in rent/);
+  assert.match(ram(371), /already paying its most[\s\S]*?\$884/);
+  assert.match(ram(260), /already paying its most[\s\S]*?\$773/);
+  assert.match(ram(371), /borrows County Housing's schedule/);
+  // Fold closed by default; jargon only inside it.
+  for (const html of [a300, ram(371)]) {
+    assert.match(html, /<details class="s8-math"><summary>Show the math<\/summary>/);
+    assert.doesNotMatch(html, /<details[^>]*\bopen\b/);
+    const big = html.slice(html.indexOf("s8-answers"), html.indexOf("s8-maxrent"));
+    assert.doesNotMatch(big, /HAP|TTP|SAFMR|gross rent|payment standard/i);
+    assert.match(html.slice(html.indexOf("s8-math")), /Gross rent/);
+  }
+  // Benchmark stays honest up top; no income still shows the usual max rent.
+  const hud = m.renderSection8Results(ctx({ authority: "hudSafmr", ps: 2000, ua: 300,
+    rent: 1500, income: 2000, psLabel: "HUD FY2027 SAFMR benchmark (not a payment standard)" }));
+  assert.match(hud, /HUD benchmark only[\s\S]*?not a payment standard/);
+  const noInc = m.renderSection8Results({ ...ctx({ ps: 2587, ua: 371, rent: 2216, income: 0 }),
+    hasIncome: false, rentEntered: 0 });
+  assert.match(noInc, /Most rent this voucher can usually cover here[\s\S]*?\$2,216/);
+  assert.doesNotMatch(noInc, /s8-answers/);
+});
