@@ -40,7 +40,11 @@
   }
 
   function money(v) {
-    return "$" + Number(v).toLocaleString("en-US");
+    var n = Number(v);
+    return "$" + n.toLocaleString("en-US", {
+      minimumFractionDigits: n % 1 ? 2 : 0,
+      maximumFractionDigits: 2,
+    });
   }
 
   // The available date is the MOVE-IN date (Jen, 2026-12-10):
