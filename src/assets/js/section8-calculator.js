@@ -98,13 +98,14 @@
     return null;
   }
 
-  // Date-aware HASLC utility allowance: the 2026 schedule through 2026-12-31,
-  // the 2027 schedule from 2027-01-01 (both effective dates are printed on
-  // the HUD-52667 forms). Local calendar date.
+  // HASLC utility allowance: the 2027 schedule. It was date-aware (2026
+  // through 2026-12-31, 2027 from 2027-01-01, both dates printed on the
+  // HUD-52667 forms) until Jen directed on 2026-12-22 that the calculator
+  // use the 2027 standards and allowances now. The 2026 table stays in the
+  // data; it is no longer selected.
   function getUtilityAllowanceSchedule(data, date, buildingType) {
-    date = date || new Date();
     buildingType = buildingType || "singleFamily";
-    var year = date.getFullYear() >= 2027 ? 2027 : 2026;
+    var year = 2027;
     var d = data.UTILITY_ALLOWANCE_SCHEDULES[year][buildingType];
     return { year: year, buildingType: buildingType,
       effectiveDate: d.effectiveDate, unitTypeAsPrinted: d.unitTypeAsPrinted,
@@ -223,7 +224,9 @@
     semiDetachedDuplex: "Duplex / Two-Family Flat",
     lowRiseHighRise: "Apartment Building"
   };
-  function slhaYear(date) { return (date || new Date()).getFullYear() >= 2027 ? 2027 : 2026; }
+  // Pinned to 2027 on Jen's direction, 2026-12-22 (was date-aware: 2026
+  // through 2026-12-31). The 2026 tables stay in the data, unselected.
+  function slhaYear(date) { return 2027; }
   function getSlhaPaymentStandard(data, zip, bedrooms, date) {
     var year = slhaYear(date);
     var arr = data.SLHA_PAYMENT_STANDARDS_BY_ZIP[year][zip];
@@ -381,6 +384,16 @@
       "</span><span class=\"s8-amount\">" + value + "</span></div>";
   }
 
+  // The payment standard itself, visible — not buried in the math fold
+  // (Jen, 2026-12-22): the standard for the selected ZIP and authority,
+  // at the top of the results.
+  function s8PaymentStandardHtml(x) {
+    var size = x.beds === 0 ? "Studio" : x.beds + " bedroom";
+    return '<p class="s8-ps-line">' + x.psLabel + " — ZIP " + x.zip + ", " +
+      size + ": <strong>" + money(x.ps) + " a month</strong>" +
+      (x.estimated ? " (HUD-method estimate)" : "") + "</p>";
+  }
+
   function s8ModeTag(x) {
     if (x.authority === "hudSafmr") {
       return '<p class="s8-mode-tag"><strong>HUD benchmark only</strong> — this is not a ' +
@@ -421,9 +434,8 @@
   // credit above and the most-rent lines below, which need no rent.
   function s8RentPromptHtml() {
     return '<p class="s8-rent-prompt"><strong>Enter the monthly rent above and ' +
-      "we'll figure your part.</strong> We won't guess a rent for you — use the " +
-      "rent in the home's listing. The lines below can help you know what rent " +
-      "to try.</p>";
+      "we'll figure your part.</strong> Use the rent in the home's listing — " +
+      "we won't guess one.</p>";
   }
 
   function s8BigAnswersHtml(x) {
@@ -477,15 +489,12 @@
     var c = x.c;
     if (!x.hasIncome) return "";
     if (c.hapPayment === 0) {
-      return '<p class="s8-capped">Checking or unchecking utilities won\'t change your ' +
-        "rent payment here, because at this income the housing authority's part figures " +
-        "to $0 — but your utility credit above and the most rent allowed do move.</p>";
+      return '<p class="s8-capped">Utilities won\'t change your rent payment here — ' +
+        "at this income the housing authority's part figures to $0.</p>";
     }
     if (!c.coversAt30) {
-      return '<p class="s8-capped">Your rent payment won\'t move when you check or ' +
-        "uncheck utilities, because the housing authority is already paying its most — " +
-        "but your total share (" + money(c.actualTenantShare) + " for rent and utilities) " +
-        "and the most rent allowed above do move.</p>";
+      return '<p class="s8-capped">Utilities won\'t change your rent payment here — ' +
+        "the housing authority is already paying its most.</p>";
     }
     return "";
   }
@@ -496,10 +505,9 @@
       ? "—" : c.actualTenantSharePct.toFixed(1) + "%";
     var html = '<details class="s8-math"><summary>Show the math</summary>';
     if (x.authority === "hudSafmr") {
-      html += '<p class="s8-status s8-warn"><strong>Benchmark only.</strong> Everything ' +
-        "here is figured from HUD's raw FY2027 SAFMR for " + x.zip + ", not from a payment " +
-        "standard any housing authority has adopted. It is not what you'll be paid. " +
-        "Check the real standard with the authority that issued your voucher.</p>";
+      html += '<p class="s8-status s8-warn"><strong>Benchmark only.</strong> Figured ' +
+        "from HUD's raw FY2027 SAFMR for " + x.zip + " — not a payment standard any " +
+        "housing authority has adopted.</p>";
     }
     if (!x.hasIncome || !(x.rentEntered > 0)) {
       // No rent typed (or no income): standards and caps only, never a
@@ -542,24 +550,18 @@
           "rent. The most rent at the cap here is " + money(c.maxRentToOwnerAt40) + ".</p>";
       }
       if (c.hapPayment === 0) {
-        html += '<p class="s8-status"><strong>Why checking more utilities won\'t change ' +
-          "the rent payment from here:</strong> at this income the housing authority's part " +
-          "figures to $0, so the whole rent is yours either way. The utilities you check " +
-          "still add up in the allowance above and in your total share below.</p>";
+        html += '<p class="s8-status">At this income the housing authority\'s part ' +
+          "figures to $0, so the whole rent is yours either way.</p>";
       } else if (c.coversAt30) {
-        html += '<p class="s8-status">Utilities you check above <strong>lower your rent ' +
-          "payment dollar for dollar</strong> — the housing authority picks up the " +
-          "difference. Your total for rent and utilities together stays at the 30% basis, " +
-          "which is why that total doesn't move.</p>";
+        html += '<p class="s8-status">Utilities you check <strong>lower your rent ' +
+          "payment dollar for dollar</strong> — the authority picks up the " +
+          "difference. Your total for rent and utilities stays at the 30% basis.</p>";
       } else {
-        html += '<p class="s8-status"><strong>Why checking more utilities won\'t change ' +
-          "the rent payment from here:</strong> rent and utilities together are already over " +
+        html += '<p class="s8-status">Rent and utilities together are already over ' +
           "the " + (x.authority === "hudSafmr" ? "benchmark" : "payment standard") +
-          ", so the housing authority is already paying its most (" + money(c.hapPayment) +
-          "). Checking sewer, trash, or any other utility can't bring more help — it " +
-          "raises your total share below and lowers the rent that can be approved. " +
-          "Uncheck a utility that is included in the rent and you'll see that share come down, even " +
-          "though the rent payment itself stays put.</p>";
+          ", so the authority is already paying its most (" + money(c.hapPayment) +
+          "). More utilities checked can\'t bring more help — they raise your total " +
+          "share and lower the rent that can be approved.</p>";
       }
       html += row(c.tenantRentPayment < 0
         ? "Utility reimbursement to you" : "Your rent payment (rent − HAP)",
@@ -598,10 +600,8 @@
           "household earning that much can still hold the voucher before counting on " +
           "this rent.</p>";
       }
-      html += '<p class="s8-status">The 40% limit applies at initial lease-up, when you ' +
-        "first sign, and only when gross rent is over the standard. It is not re-applied " +
-        "the same way at renewal, so a share can drift past 40% later if rent rises or " +
-        "income falls.</p>";
+      html += '<p class="s8-status">The 40% limit applies at initial lease-up only, ' +
+        "and only when gross rent is over the standard.</p>";
     }
     // No Sources block and no explanation paragraphs in the fold (Jen,
     // 2026-12-10): one Sources list total on the page, at the bottom.
@@ -688,8 +688,7 @@
             it.url.replace(/^https:\/\//, "") + "</span>" : "") + "</li>";
       }
       return '<li><span class="s8-source-label">' + it.label + "</span>" +
-        (it.url ? ' <button type="button" class="s8-open" data-url="' + it.url +
-          '">Open</button>' : "") + "</li>";
+        (it.url ? ' <a href="' + it.url + '" target="_blank" rel="noopener">Open</a>' : "") + "</li>";
     }).join("") + "</ul>";
     return html;
   }
@@ -698,7 +697,7 @@
   // render exactly the same strings.
   function renderSection8Results(x) {
     var hasRent = x.rentEntered > 0;
-    return s8ModeTag(x) +
+    return s8ModeTag(x) + s8PaymentStandardHtml(x) +
       (!hasRent ? s8RentPromptHtml() : x.hasIncome ? s8BigAnswersHtml(x) : "") +
       s8MaxRentHtml(x) + (hasRent ? s8CappedNoteHtml(x) : "") + s8MathFoldHtml(x);
   }
@@ -1060,32 +1059,16 @@
         : getUtilityAllowanceSchedule(DATA, new Date(), buildingType);
     el("s8-authority-note").innerHTML =
       authority === "county"
-        ? "County Housing's adopted schedule: 20 areas, the 55 ZIP codes it prints. " +
-          "Your ZIP's area sets the figure. No effective date is printed on the schedule."
+        ? "County Housing 2027 Payment Standards — 20 areas, 55 ZIP codes. Your ZIP's area sets the figure."
       : authority === "necac"
-        ? "NECAC's standards cover 9 St. Charles County ZIP codes (effective July 1, " +
-          "2026), and the utility credit below is NECAC's own October 2025 St. Charles " +
-          "County schedule — its five printed kinds of home, its fuels, one water row, " +
-          "and its own air conditioning row."
+        ? "NECAC — St. Charles County PHA. Standards effective July 1, 2026; utility credit from NECAC's October 2025 schedule."
       : authority === "slha"
-        ? "SLHA's " + uaSchedule.year + " schedule: " + zipsFor("slha").length +
-          " ZIP codes" + (uaSchedule.year === 2027 ? ", studio through 4 bedrooms." : ".") +
-          " Standards and utility credit switch January 1."
-        : "Raw HUD Small Area Fair Market Rents for 268 ZIP codes. <strong>This is a " +
-          "benchmark, not a payment standard</strong> — not what any housing authority " +
-          "has promised to pay. The authority that serves the home sets the real " +
-          "standard, which can sit above or below this. HUD publishes studio through " +
-          "4 bedrooms; 5 and 6 bedrooms are HUD-method estimates.";
-    el("s8-ua-schedule").textContent = uaSchedule.isNecac
-      ? "Utility credit schedule — " + uaSchedule.label + '. Source: NECAC briefing ' +
-        'packet, "ST CHARLES COUNTY HAP OCT 2025" table (packet page 98), ' +
-        uaSchedule.unitTypeAsPrinted + ", printed " + uaSchedule.printedBedrooms + "."
-      : uaSchedule.isSlha
-        ? "Utility credit schedule — " + uaSchedule.label + ", effective " +
-          uaSchedule.effectiveDate + "."
-        : "Utility credit schedule — " + uaSchedule.label + ". Source: County Housing / " +
-        "HUD Form-52667, " + uaSchedule.unitTypeAsPrinted + ", effective " +
-        uaSchedule.effectiveDate + ". The schedule switches on its printed effective date.";
+        ? "SLHA's 2027 schedule: " + zipsFor("slha").length +
+          " ZIP codes, studio through 4 bedrooms."
+        : "HUD FY2027 Small Area Fair Market Rents, 268 ZIP codes. " +
+          "<strong>A benchmark, not a payment standard.</strong>";
+    el("s8-ua-schedule").textContent =
+      "Utility credit schedule — " + uaSchedule.label + ".";
 
     var zip = el("s8-zip").value.trim();
     // Footnotes follow the dropdown (Jen, 2026-12-10): only the picked
@@ -1247,10 +1230,6 @@
   form.addEventListener("input", render);
   form.addEventListener("change", render);
   form.addEventListener("submit", function (e) { e.preventDefault(); render(); });
-  el("s8-sources").addEventListener("click", function (e) {
-    var b = e.target.closest ? e.target.closest(".s8-open") : null;
-    if (b) window.open(b.getAttribute("data-url"), "_blank", "noopener");
-  });
   el("s8-print").addEventListener("click", function () { stampPrintDate(); window.print(); });
   window.addEventListener("beforeprint", stampPrintDate);
   el("s8-copy-link").addEventListener("click", function () {

@@ -6,7 +6,7 @@ description: See what you would pay with a Housing Choice Voucher — enter the 
 ---
 <div class="wrap page">
   <h1>Section 8 Rent Calculator</h1>
-  <p class="lede">What would you actually pay? Enter the ZIP code, the monthly rent, your voucher size, and your monthly income. We'll split the rent into your part and the housing authority's part.</p>
+  <p class="lede">Enter the ZIP code, the monthly rent, your voucher size, and your monthly income. We'll split the rent into your part and the housing authority's part.</p>
   <p class="s8-privacy">This runs entirely in your browser. Your income is not sent to us, saved, or stored anywhere.</p>
 
   <form id="s8-form" class="s8-form" novalidate>
@@ -50,11 +50,11 @@ description: See what you would pay with a Housing Choice Voucher — enter the 
         <input id="s8-rent" type="number" min="0" inputmode="decimal" placeholder="$" required>
       </label>
     </div>
-    <p class="s8-hint">Use your adjusted monthly income — the figure after your housing authority's deductions — if you know it. Plain monthly income from pay stubs is not adjusted income and gives only a rough estimate: the authority deducts allowances for dependents, elderly or disabled household members, and some medical and childcare costs before figuring your share, and may apply a minimum rent. Monthly rent is required — use the rent in the home's listing. We won't guess one for you. The smaller of the home and the voucher sets the size — here, <strong id="s8-effective">3 bedroom</strong><span id="s8-area"></span>.</p>
+    <p class="s8-hint">Use your adjusted monthly income if you know it — plain income gives a rough estimate. Monthly rent is required; use the rent in the home's listing. The smaller of the home and the voucher sets the size — here, <strong id="s8-effective">3 bedroom</strong><span id="s8-area"></span>.</p>
 
     <fieldset class="s8-utilities">
       <legend>Utilities you pay for</legend>
-      <p class="s8-hint"><strong>Check everything you pay for yourself — including anything the landlord bills you back for, like sewer or trash.</strong> If you reimburse it, you are paying it. Only leave something off if it is included in the rent. You get credit for what you check, so it lowers the rent the voucher can cover. In most of our houses you pay your own electric, gas, and water — check the home's listing.</p>
+      <p class="s8-hint"><strong>Check everything you pay for yourself</strong> — including anything the landlord bills you back for, like sewer or trash. Only leave off what is included in the rent.</p>
       <p class="s8-hint" id="s8-ua-schedule"></p>
       <label>Kind of home
         <select id="s8-building-type">
@@ -118,14 +118,14 @@ description: See what you would pay with a Housing Choice Voucher — enter the 
     <button type="button" class="btn btn-primary" id="s8-print">Print this</button>
     <button type="button" class="btn btn-ghost" id="s8-copy-link">Copy link with these numbers</button>
     <span id="s8-copy-note" role="status"></span>
-    <span>Print is one clean page with what you entered and where the numbers come from — handy for a caseworker. The link opens this page with everything already filled in. It contains the numbers you entered, including income, so share it only with who you mean to. Nothing is sent to or stored on any server.</span>
+    <span>The link contains the numbers you entered, including income — share it only with who you mean to. Nothing is sent to or stored on any server.</span>
   </p>
   <section id="s8-results" class="s8-results" aria-live="polite" hidden></section>
   <section id="s8-print-sheet" aria-hidden="true"></section>
 
   <section class="section">
-    <p><strong>This is an estimate. Your housing authority makes the final decision.</strong> Nothing here promises approval or a specific payment.</p>
-    <p>Qualifying for one of our homes is a separate question from what the voucher covers — our full criteria, including how the standard income requirement is reduced for voucher holders, are on the <a href="{{ '/tenant-requirements/' | url }}">Tenant Requirements</a> page. Homes available now are on <a href="{{ '/find-a-home/' | url }}">Find a Home</a>.</p>
+    <p><strong>This is an estimate. Your housing authority makes the final decision.</strong></p>
+    <p>Qualifying for one of our homes is a separate question — see <a href="{{ '/tenant-requirements/' | url }}">Tenant Requirements</a>. Homes available now: <a href="{{ '/find-a-home/' | url }}">Find a Home</a>.</p>
   </section>
 
   {# Filled by section8-calculator.js with ONLY the picked authority's

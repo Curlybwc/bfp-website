@@ -672,6 +672,7 @@ button.card-photo-link {
   background: #fffdf6; padding: 1.2rem 1.25rem; margin-block: 1.25rem;
 }
 .s8-mode-tag { margin: 0 0 1rem; padding: 0.7rem 0.9rem; border-radius: 8px; background: #f7e8d2; }
+.s8-ps-line { margin: 0 0 1rem; padding: 0.7rem 0.9rem; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
 .s8-answers { display: grid; gap: 0.8rem; }
 @media (min-width: 44rem) { .s8-answers { grid-template-columns: repeat(3, 1fr); } }
 .s8-answer { border: 1px solid var(--line); border-radius: var(--radius); background: #fff; padding: 1rem 1.1rem; }
