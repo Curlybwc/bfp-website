@@ -488,6 +488,8 @@ button.card-photo-link {
 .footer-nav a { color: var(--ivory); text-decoration: none; font-weight: 700; }
 .footer-nav a:hover { text-decoration: underline; }
 .footer-note { margin: 0.3rem 0; color: #d9e6dd; }
+.footer-note a { color: var(--ivory); }
+.footer-note a:hover { text-decoration: underline; }
 /* Broker disclosure (20 CSR 2250-8.070) — a normal footer line,
    readable at full size, not fine print. */
 .footer-broker { margin: 0.3rem 0; font-weight: 700; color: var(--ivory); }
